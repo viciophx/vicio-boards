@@ -16,6 +16,9 @@
      keeps these as its starting point. Units are blank until Eric gives them.
    - Freezers (Eric, Nov 28): a Freezers area on the Whole product tab, right after Basement. It is drawn by the same code
      as the other areas (counts, Count done, Edit items all work), saved as inv/<week>_freezer and invitems areas.freezer.
+     Starting list (Eric, Nov 28): wings, chicken thighs, chicken tenders, green chile mozz sticks and cookie dough for Dulce
+     Vicio by the gallon bag; waffle fries by the bag; pepperoni in its original bags. Same rule as From Céntrico: used
+     until a manager saves an edited list.
    The page opens on Prepped. extras.js draws the Whole product view; this file wraps whatever view is in place, so it
    keeps working if that view changes. */
 (function () {
@@ -88,10 +91,17 @@
   var CEN = [['cen_carnitas', 'Carnitas'], ['cen_pickledonion', 'Pickled red onions'], ['cen_whiteonion', 'White onions'], ['cen_cilantro', 'Cilantro'], ['cen_towels', 'Towels'],
     ['cen_salt', 'Salt'], ['cen_sugar', 'Sugar'], ['cen_patties', 'Burger patties'], ['cen_queso', 'Queso fresco'], ['cen_mushrooms', 'Mushrooms'], ['cen_greenchile', 'Anaheim chile (green chile)'],
     ['cen_ketchup', 'Ketchup'], ['cen_bacon', 'Bacon'], ['cen_guero', 'Chile g\u00fcero'], ['cen_serrano', 'Serrano chiles']].map(function (x) { return { id: x[0], name: x[1], unit: '', par: null, vendor: 'Centrico' }; });
+  var FRZ = [['frz_wings', 'Wings', 'gallon bags'], ['frz_thighs', 'Chicken thighs', 'gallon bags'], ['frz_tenders', 'Chicken tenders', 'gallon bags'], ['frz_fries', 'Waffle fries', 'bags'],
+    ['frz_mozz', 'Green chile mozz sticks', 'gallon bags'], ['frz_cookie', 'Cookie dough for Dulce Vicio', 'gallon bags'], ['frz_pep', 'Pepperoni', 'original bags']].map(function (x) { return { id: x[0], name: x[1], unit: x[2], par: null, vendor: '' }; });
   function cenList() {
     S.invitems = S.invitems || {}; var a = S.invitems.areas && S.invitems.areas.centrico;
     if (a && Array.isArray(a.items) && a.items.length) return;
     S.invitems.areas = Object.assign({}, S.invitems.areas); S.invitems.areas.centrico = { name: 'centrico', items: CEN.slice() };
+  }
+  function frzList() {
+    S.invitems = S.invitems || {}; var a = S.invitems.areas && S.invitems.areas.freezer;
+    if (a && Array.isArray(a.items) && a.items.length) return;
+    S.invitems.areas = Object.assign({}, S.invitems.areas); S.invitems.areas.freezer = { name: 'freezer', items: FRZ.slice() };
   }
   var DROP = [[/pizza/i, 'p_friedchx', /crispy fried chicken/i]];
   function drop() {
@@ -103,7 +113,7 @@
     if (typeof render !== 'function' || typeof VIEWS === 'undefined' || !VIEWS.inventory || typeof prepCount !== 'function') return setTimeout(start, 200);
     hook(); var n = 0, t = setInterval(function () { hook(); if (++n > 60) clearInterval(t); }, 500);
     try { watchCol('prepics', function (o) { var k = 0; Object.keys(o || {}).forEach(function (id) { var src = o[id] && o[id].src; if (src && /^data:image\//.test(src) && PICS[id] !== src) { PICS[id] = src; k++; } }); if (k) render(); }); } catch (e) {}
-    var r0 = render; render = function () { try { hook(); } catch (e) {} try { drop(); } catch (e) {} try { cenList(); } catch (e) {} var out = r0.apply(this, arguments); try { photos(); } catch (e) {} try { split(); } catch (e) {} return out; };
+    var r0 = render; render = function () { try { hook(); } catch (e) {} try { drop(); } catch (e) {} try { cenList(); } catch (e) {} try { frzList(); } catch (e) {} var out = r0.apply(this, arguments); try { photos(); } catch (e) {} try { split(); } catch (e) {} return out; };
     render();
   })();
 })();
