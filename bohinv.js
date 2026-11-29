@@ -10,6 +10,10 @@
      product tab. Same items, same counts and the same Count done button; only where it shows changed.
    - Crispy fried chicken is off the Pizza Station prep count (Eric, Nov 28). It stays in the list file; this just drops it
      from that station, and from a custom list if one is saved later.
+   - The From Céntrico list (Eric, Nov 28): carnitas, pickled red onions, white onions, cilantro, towels, salt, sugar, burger
+     patties, queso fresco, mushrooms, Anaheim (green) chile, ketchup, bacon, chile güero, serrano chiles. Used whenever the
+     shared sheet has no saved list for that area; once a manager edits it (Edit items), the saved list takes over and
+     keeps these as its starting point. Units are blank until Eric gives them.
    The page opens on Prepped. extras.js draws the Whole product view; this file wraps whatever view is in place, so it
    keeps working if that view changes. */
 (function () {
@@ -66,6 +70,14 @@
       if (isC && cen && !sec.dataset.x27) { sec.dataset.x27 = '1'; h.textContent = 'From C\u00e9ntrico'; }
     });
   }
+  var CEN = [['cen_carnitas', 'Carnitas'], ['cen_pickledonion', 'Pickled red onions'], ['cen_whiteonion', 'White onions'], ['cen_cilantro', 'Cilantro'], ['cen_towels', 'Towels'],
+    ['cen_salt', 'Salt'], ['cen_sugar', 'Sugar'], ['cen_patties', 'Burger patties'], ['cen_queso', 'Queso fresco'], ['cen_mushrooms', 'Mushrooms'], ['cen_greenchile', 'Anaheim chile (green chile)'],
+    ['cen_ketchup', 'Ketchup'], ['cen_bacon', 'Bacon'], ['cen_guero', 'Chile g\u00fcero'], ['cen_serrano', 'Serrano chiles']].map(function (x) { return { id: x[0], name: x[1], unit: '', par: null, vendor: 'Centrico' }; });
+  function cenList() {
+    S.invitems = S.invitems || {}; var a = S.invitems.areas && S.invitems.areas.centrico;
+    if (a && Array.isArray(a.items) && a.items.length) return;
+    S.invitems.areas = Object.assign({}, S.invitems.areas); S.invitems.areas.centrico = { name: 'centrico', items: CEN.slice() };
+  }
   var DROP = [[/pizza/i, 'p_friedchx', /crispy fried chicken/i]];
   function drop() {
     if (typeof PREP !== 'undefined') PREP.forEach(function (g) { DROP.forEach(function (d) { if (d[0].test(g[0])) g[1] = g[1].filter(function (x) { return x[0] !== d[1] && !d[2].test(x[1]); }); }); });
@@ -76,7 +88,7 @@
     if (typeof render !== 'function' || typeof VIEWS === 'undefined' || !VIEWS.inventory || typeof prepCount !== 'function') return setTimeout(start, 200);
     hook(); var n = 0, t = setInterval(function () { hook(); if (++n > 60) clearInterval(t); }, 500);
     try { watchCol('prepics', function (o) { var k = 0; Object.keys(o || {}).forEach(function (id) { var src = o[id] && o[id].src; if (src && /^data:image\//.test(src) && PICS[id] !== src) { PICS[id] = src; k++; } }); if (k) render(); }); } catch (e) {}
-    var r0 = render; render = function () { try { hook(); } catch (e) {} try { drop(); } catch (e) {} var out = r0.apply(this, arguments); try { photos(); } catch (e) {} try { split(); } catch (e) {} return out; };
+    var r0 = render; render = function () { try { hook(); } catch (e) {} try { drop(); } catch (e) {} try { cenList(); } catch (e) {} var out = r0.apply(this, arguments); try { photos(); } catch (e) {} try { split(); } catch (e) {} return out; };
     render();
   })();
 })();
