@@ -8,6 +8,8 @@
      Beer cooler) that was already on this page, unchanged.
    - From Céntrico (Eric, Nov 28): the "Centrico order count" area gets its own tab, the third one, and leaves the Whole
      product tab. Same items, same counts and the same Count done button; only where it shows changed.
+   - Crispy fried chicken is off the Pizza Station prep count (Eric, Nov 28). It stays in the list file; this just drops it
+     from that station, and from a custom list if one is saved later.
    The page opens on Prepped. extras.js draws the Whole product view; this file wraps whatever view is in place, so it
    keeps working if that view changes. */
 (function () {
@@ -64,12 +66,17 @@
       if (isC && cen && !sec.dataset.x27) { sec.dataset.x27 = '1'; h.textContent = 'From C\u00e9ntrico'; }
     });
   }
+  var DROP = [[/pizza/i, 'p_friedchx', /crispy fried chicken/i]];
+  function drop() {
+    if (typeof PREP !== 'undefined') PREP.forEach(function (g) { DROP.forEach(function (d) { if (d[0].test(g[0])) g[1] = g[1].filter(function (x) { return x[0] !== d[1] && !d[2].test(x[1]); }); }); });
+    if (S.kinv && Array.isArray(S.kinv.items)) S.kinv.items = S.kinv.items.filter(function (x) { return !DROP.some(function (d) { return d[0].test(x.section || '') && (x.id === d[1] || d[2].test(x.name || '')); }); });
+  }
   function hook() { if (VIEWS.inventory !== view) { BASE = VIEWS.inventory; VIEWS.inventory = view; if (ui.tab === 'inventory') render(); } }
   (function start() {
     if (typeof render !== 'function' || typeof VIEWS === 'undefined' || !VIEWS.inventory || typeof prepCount !== 'function') return setTimeout(start, 200);
     hook(); var n = 0, t = setInterval(function () { hook(); if (++n > 60) clearInterval(t); }, 500);
     try { watchCol('prepics', function (o) { var k = 0; Object.keys(o || {}).forEach(function (id) { var src = o[id] && o[id].src; if (src && /^data:image\//.test(src) && PICS[id] !== src) { PICS[id] = src; k++; } }); if (k) render(); }); } catch (e) {}
-    var r0 = render; render = function () { try { hook(); } catch (e) {} var out = r0.apply(this, arguments); try { photos(); } catch (e) {} try { split(); } catch (e) {} return out; };
+    var r0 = render; render = function () { try { hook(); } catch (e) {} try { drop(); } catch (e) {} var out = r0.apply(this, arguments); try { photos(); } catch (e) {} try { split(); } catch (e) {} return out; };
     render();
   })();
 })();
