@@ -6,6 +6,8 @@
      added himself get a photo when their name matches one.
    - Whole product: the Saturday count of unopened product by area (Basement, Storage, Restaurant, Centrico order count,
      Beer cooler) that was already on this page, unchanged.
+   - From Céntrico (Eric, Nov 28): the "Centrico order count" area gets its own tab, the third one, and leaves the Whole
+     product tab. Same items, same counts and the same Count done button; only where it shows changed.
    The page opens on Prepped. extras.js draws the Whole product view; this file wraps whatever view is in place, so it
    keeps working if that view changes. */
 (function () {
@@ -26,9 +28,11 @@
     return k && PICS[k] ? PICS[k] : null;
   }
   function tabs() {
-    var t = ui.kinvTab === 'whole' ? 'whole' : 'prep';
-    return '<div class="x-ktabs" role="tablist"><button type="button" role="tab" aria-selected="' + (t === 'prep') + '" class="' + (t === 'prep' ? 'on' : '') + '" data-ktab="prep">Prepped</button>' +
-      '<button type="button" role="tab" aria-selected="' + (t === 'whole') + '" class="' + (t === 'whole' ? 'on' : '') + '" data-ktab="whole">Whole product</button></div>';
+    var t = ui.kinvTab === 'whole' || ui.kinvTab === 'centrico' ? ui.kinvTab : 'prep';
+    return '<div class="x-ktabs" role="tablist">' + [['prep', 'Prepped', 'Preparado'], ['whole', 'Whole product', 'Producto entero'], ['centrico', 'From C\u00e9ntrico', 'De C\u00e9ntrico']].map(function (b) {
+      var es = false; try { es = typeof lang === 'function' ? lang() === 'es' : ui.lang === 'es'; } catch (e) {}
+      return '<button type="button" role="tab" aria-selected="' + (t === b[0]) + '" class="' + (t === b[0] ? 'on' : '') + '" data-ktab="' + b[0] + '">' + (es ? b[2] : b[1]) + '</button>';
+    }).join('') + '</div>';
   }
   function photos() {
     Array.prototype.forEach.call(document.querySelectorAll('input[data-poh]'), function (inp) {
@@ -44,17 +48,28 @@
   var st = document.createElement('style');
   st.textContent = '.x-ktabs{display:inline-flex;gap:4px;padding:4px;border-radius:14px;background:var(--bg,#000);border:1px solid var(--line,#2E2E34);margin:0 0 14px}' +
     '.x-ktabs button{min-height:48px;padding:0 22px;border-radius:10px;border:0;background:none;color:var(--muted,#A1A1AA);font:700 16px system-ui,-apple-system,sans-serif;cursor:pointer}.x-ktabs button.on{background:var(--cherry,#8B1E1E);color:#fff}' +
-    'td.x-kcell{display:flex;align-items:center;gap:12px;min-height:64px}.x-kpic{flex:none;width:56px;height:56px;border-radius:50%;object-fit:cover;box-shadow:0 1px 3px rgba(0,0,0,.4)}' +
+    '.x-khide{display:none!important}td.x-kcell{display:flex;align-items:center;gap:12px;min-height:64px}.x-kpic{flex:none;width:56px;height:56px;border-radius:50%;object-fit:cover;box-shadow:0 1px 3px rgba(0,0,0,.4)}' +
     '';
   document.head.appendChild(st);
   var BASE = null;
-  function view() { return tabs() + (ui.kinvTab === 'whole' ? (BASE ? BASE() : '') : prepCount()); }
+  function view() { var w = ui.kinvTab === 'whole' || ui.kinvTab === 'centrico'; return tabs() + (w ? (BASE ? BASE() : '') : prepCount()); }
+  /* Whole product and From Céntrico share the Saturday count; each shows only its own areas. */
+  function split() {
+    if (ui.tab !== 'inventory' || (ui.kinvTab !== 'whole' && ui.kinvTab !== 'centrico')) { Array.prototype.forEach.call(document.querySelectorAll('.x-khide'), function (x) { x.classList.remove('x-khide'); }); return; }
+    var cen = ui.kinvTab === 'centrico';
+    Array.prototype.forEach.call(document.querySelectorAll('#view .grid > .card'), function (sec) {
+      var h = sec.querySelector('.cardhead h3, h3'); if (!h) return;
+      var isC = /c[e\u00e9]ntrico/i.test(h.textContent);
+      sec.classList.toggle('x-khide', !(cen ? isC : !isC));
+      if (isC && cen && !sec.dataset.x27) { sec.dataset.x27 = '1'; h.textContent = 'From C\u00e9ntrico'; }
+    });
+  }
   function hook() { if (VIEWS.inventory !== view) { BASE = VIEWS.inventory; VIEWS.inventory = view; if (ui.tab === 'inventory') render(); } }
   (function start() {
     if (typeof render !== 'function' || typeof VIEWS === 'undefined' || !VIEWS.inventory || typeof prepCount !== 'function') return setTimeout(start, 200);
     hook(); var n = 0, t = setInterval(function () { hook(); if (++n > 60) clearInterval(t); }, 500);
     try { watchCol('prepics', function (o) { var k = 0; Object.keys(o || {}).forEach(function (id) { var src = o[id] && o[id].src; if (src && /^data:image\//.test(src) && PICS[id] !== src) { PICS[id] = src; k++; } }); if (k) render(); }); } catch (e) {}
-    var r0 = render; render = function () { try { hook(); } catch (e) {} var out = r0.apply(this, arguments); try { photos(); } catch (e) {} return out; };
+    var r0 = render; render = function () { try { hook(); } catch (e) {} var out = r0.apply(this, arguments); try { photos(); } catch (e) {} try { split(); } catch (e) {} return out; };
     render();
   })();
 })();
