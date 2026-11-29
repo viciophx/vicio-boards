@@ -14,6 +14,8 @@
      patties, queso fresco, mushrooms, Anaheim (green) chile, ketchup, bacon, chile güero, serrano chiles. Used whenever the
      shared sheet has no saved list for that area; once a manager edits it (Edit items), the saved list takes over and
      keeps these as its starting point. Units are blank until Eric gives them.
+   - Freezers (Eric, Nov 28): a Freezers area on the Whole product tab, right after Basement. It is drawn by the same code
+     as the other areas (counts, Count done, Edit items all work), saved as inv/<week>_freezer and invitems areas.freezer.
    The page opens on Prepped. extras.js draws the Whole product view; this file wraps whatever view is in place, so it
    keeps working if that view changes. */
 (function () {
@@ -58,7 +60,20 @@
     '';
   document.head.appendChild(st);
   var BASE = null;
-  function view() { var w = ui.kinvTab === 'whole' || ui.kinvTab === 'centrico'; return tabs() + (w ? (BASE ? BASE() : '') : prepCount()); }
+  /* Draw the area code once more with the freezer's items and counts in Basement's place, then rename that card. */
+  function withFreezer(html) {
+    try {
+      var wk = ui.week, ai = (S.invitems = S.invitems || {}), areas = ai.areas || {}, inv = (S.inv = S.inv || {});
+      var bi = areas.basement, bd = inv[wk + '_basement'];
+      ai.areas = Object.assign({}, areas); ai.areas.basement = areas.freezer || { name: 'freezer', items: [] }; inv[wk + '_basement'] = inv[wk + '_freezer'];
+      var h2; try { h2 = BASE(); } finally { ai.areas = areas; ai.areas.basement = bi; if (bd === undefined) delete inv[wk + '_basement']; else inv[wk + '_basement'] = bd; }
+      var grab = function (h) { var i = h.indexOf('>Basement</h3>'); if (i < 0) return null; var a = h.lastIndexOf('<section', i), b = h.indexOf('</section>', i); return a < 0 || b < 0 ? null : [a, b + 10]; };
+      var r2 = grab(h2), r1 = grab(html); if (!r2 || !r1) return html;
+      var card = h2.slice(r2[0], r2[1]).split('>Basement</h3>').join('>Freezers</h3>').split('"basement|').join('"freezer|').split('="basement"').join('="freezer"');
+      return html.slice(0, r1[1]) + card + html.slice(r1[1]);
+    } catch (e) { return html; }
+  }
+  function view() { var w = ui.kinvTab === 'whole' || ui.kinvTab === 'centrico'; return tabs() + (w ? (BASE ? (ui.kinvTab === 'whole' ? withFreezer(BASE()) : BASE()) : '') : prepCount()); }
   /* Whole product and From Céntrico share the Saturday count; each shows only its own areas. */
   function split() {
     if (ui.tab !== 'inventory' || (ui.kinvTab !== 'whole' && ui.kinvTab !== 'centrico')) { Array.prototype.forEach.call(document.querySelectorAll('.x-khide'), function (x) { x.classList.remove('x-khide'); }); return; }
