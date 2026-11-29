@@ -37,3 +37,5 @@ try { var nv = document.createElement('script'); nv.src = 'nav23.js?v=' + Date.n
 try { var np = document.createElement('script'); np.src = 'navplus.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(np); } catch (e) {}
 /* Food menu as printed Nov 27 2026 (menu27.js). FOH only. */
 try { var m27 = document.createElement('script'); m27.src = 'menu27.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(m27); } catch (e) {}
+/* Cocktail and beer menu as printed Nov 27 2026 is live (drinks27.js). FOH only. */
+try { var d27 = document.createElement('script'); d27.src = 'drinks27.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(d27); } catch (e) {}
