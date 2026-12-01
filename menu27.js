@@ -4,6 +4,7 @@
    New: Wings N Things (Lil Baddies, Wings, dry rubs and sauces), extra sauce prices, The Hot Honey and The Naked Chick
    sandwiches, Make it Tóxica +$1, Smash Burgers (Oklahoma, Mushroom, Green Chile Bacon) and Dulce Vicio (pizookie).
    Build your own: meats $3 each, ricotta $3, other toppings $2 each. Carne Asada Fries are off.
+   Dec 1: La G\u00fcera now has green chile (Eric's reprinted front page).
    Dishes that were renamed (Buffalo Baddies is now Lil Baddies, Fried Pickles is Fried Pickle Spears, and so on) keep their
    "How to sell it" and expo notes through ALIAS. */
 (function () {
@@ -28,7 +29,7 @@
     ['Pizzas: signature pies', '8\u00d710 Detroit style', [
       ['El Infierno', '$22', 'Very spicy', 'Red sauce, mozzarella, ricotta, cupping pepperoni, Scorpion hot honey'],
       ['La Pi\u00f1a Brava', '$22', 'Specialty', 'Red sauce, mozzarella, cupping pepperoni, roasted pineapple, roasted jalape\u00f1os, hot honey'],
-      ['La G\u00fcera', '$23', 'No red sauce', 'Garlic parm butter, mozzarella, spicy sausage, ricotta, shaved parm, chile flake'],
+      ['La G\u00fcera', '$23', 'No red sauce', 'Garlic parm butter, mozzarella, spicy sausage, green chile, ricotta, shaved parm, chile flake'],
       ['La Cochina', '$23', 'House favorite', 'Mozzarella, carnitas, pickled red onions, queso fresco, cilantro, onions, salsa macha'],
       ['Buffalo Chicken', '$23', 'No red sauce', 'Crispy fried chicken, mozzarella, buffalo sauce, gorgonzola, ranch']]],
     ['Build your own', '$16 base', [
