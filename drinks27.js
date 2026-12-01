@@ -49,6 +49,8 @@
     var mc = DRINKS.find(function (x) { return x.id === 'mexican_candy'; });
     if (mc) mc.build = (mc.build || []).map(function (r) { return /^tamarind$/i.test(String(r[1]).trim()) ? [r[0], 'Agavales Spicy Tamarindo'] : r; });
     if (g) { g.menu = 'Tequila, mezcal, guava, Aperol, lime, grapefruit, basil tincture'; g.notes = (g.notes || []).concat(['The Nov 27 menu says basil tincture. The spec still says muddled basil until Eric sets the tincture amount.']); }
+    /* Eric, Dec 1: every beer's weekly par is 32 cans, on the beer cooler count too. */
+    try { COUNTFORMS.forEach(function (f) { if (f.id !== 'inv_beer') return; f.desc = String(f.desc).replace(/Par is 16 unless noted\./, 'Par is 32 cans for every beer.'); f.groups.forEach(function (g) { g[1].forEach(function (it) { it[4] = 32; if (/No par set/i.test(it[3])) it[3] = ''; }); }); }); } catch (e) {}
     NEW.forEach(function (n) { if (!DRINKS.some(function (x) { return x.id === n.id; })) DRINKS.push(n); });
     DGROUPS.length = 0; GROUPS.forEach(function (x) { DGROUPS.push(x); });
     BARMENU.forEach(function (row) { if (row[0] === 'Beer') row[2] = BEER.slice(); });
