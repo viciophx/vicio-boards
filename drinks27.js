@@ -45,6 +45,9 @@
     var g = DRINKS.find(function (x) { return x.id === 'guava_goddess'; });
     /* Eric, Dec 1: the tequila is Real del Valle and the mezcal is La Vieja Taberna. */
     if (g) g.build = (g.build || []).map(function (r) { return /^tequila$/i.test(String(r[1]).trim()) ? [r[0], 'Real del Valle tequila'] : /^mezcal$/i.test(String(r[1]).trim()) ? [r[0], 'La Vieja Taberna (mezcal)'] : r; });
+    /* Eric, Dec 1: the Mexican Candy's tamarind is Agavales Spicy Tamarindo. */
+    var mc = DRINKS.find(function (x) { return x.id === 'mexican_candy'; });
+    if (mc) mc.build = (mc.build || []).map(function (r) { return /^tamarind$/i.test(String(r[1]).trim()) ? [r[0], 'Agavales Spicy Tamarindo'] : r; });
     if (g) { g.menu = 'Tequila, mezcal, guava, Aperol, lime, grapefruit, basil tincture'; g.notes = (g.notes || []).concat(['The Nov 27 menu says basil tincture. The spec still says muddled basil until Eric sets the tincture amount.']); }
     NEW.forEach(function (n) { if (!DRINKS.some(function (x) { return x.id === n.id; })) DRINKS.push(n); });
     DGROUPS.length = 0; GROUPS.forEach(function (x) { DGROUPS.push(x); });
