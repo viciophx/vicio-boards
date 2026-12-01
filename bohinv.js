@@ -9,7 +9,8 @@
    - From Céntrico (Eric, Nov 28): the "Centrico order count" area gets its own tab, the third one, and leaves the Whole
      product tab. Same items, same counts and the same Count done button; only where it shows changed.
    - Crispy fried chicken is off the Pizza Station prep count (Eric, Nov 28). It stays in the list file; this just drops it
-     from that station, and from a custom list if one is saved later.
+     from that station, and from a custom list if one is saved later. The Proteins station is off the Prepped count too
+     (Eric, Nov 28): all proteins are counted in the freezer.
    - The From Céntrico list (Eric, Nov 28): carnitas, pickled red onions, white onions, cilantro, towels, salt, sugar, burger
      patties, queso fresco, mushrooms, Anaheim (green) chile, ketchup, bacon, chile güero, serrano chiles. Used whenever the
      shared sheet has no saved list for that area; once a manager edits it (Edit items), the saved list takes over and
@@ -19,6 +20,12 @@
      Starting list (Eric, Nov 28): wings, chicken thighs, chicken tenders, green chile mozz sticks and cookie dough for Dulce
      Vicio by the gallon bag; waffle fries and pepperoni in their original bags; sweet buns (unit not set yet). Same rule as From Céntrico: used
      until a manager saves an edited list.
+   - What's low (Eric, Nov 30): Prepped is no longer a count. Each station shows its items as big tiles with their photo;
+     the cook taps only what is Low (one tap) or Out (two taps; a third tap goes back to fine). Anything not tapped is
+     assumed fine. The top of the page lists what to prep, Out first. "Done checking" records who checked and when
+     (prep/<date>.check). Saved as prep/<date>.low = { id: 'low' | 'out' }, and it also fills the old on-hand number
+     (Out = 0, Low = half of par, fine = par) so the Prep List on Today keeps working where pars are set. Managers get an
+     "Edit pars and items" switch that shows the old table of on hand, par and unit.
    The page opens on Prepped. extras.js draws the Whole product view; this file wraps whatever view is in place, so it
    keeps working if that view changes. */
 (function () {
@@ -59,6 +66,10 @@
   var st = document.createElement('style');
   st.textContent = '.x-ktabs{display:inline-flex;gap:4px;padding:4px;border-radius:14px;background:var(--bg,#000);border:1px solid var(--line,#2E2E34);margin:0 0 14px}' +
     '.x-ktabs button{min-height:48px;padding:0 22px;border-radius:10px;border:0;background:none;color:var(--muted,#A1A1AA);font:700 16px system-ui,-apple-system,sans-serif;cursor:pointer}.x-ktabs button.on{background:var(--cherry,#8B1E1E);color:#fff}' +
+    '.x-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}.x-tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;min-height:132px;padding:12px 8px;border-radius:14px;border:2px solid var(--line,#D8D2CA);background:var(--surface,#fff);color:var(--ink,inherit);font:inherit;cursor:pointer;text-align:center}' +
+    '.x-tile img,.x-tile .x-nopic{width:64px;height:64px;border-radius:50%;object-fit:cover;background:rgba(127,127,127,.15)}.x-tile b{font-size:14px;line-height:1.2}.x-tile i{font-style:normal;font-weight:800;font-size:13px;letter-spacing:.06em;min-height:16px}' +
+    '.x-tile.low{border-color:#F5A524;background:rgba(245,165,36,.16)}.x-tile.low i{color:#B45309}.x-tile.out{border-color:#E5484D;background:rgba(229,72,77,.18)}.x-tile.out i{color:#C62828}' +
+    '.x-lowline{margin:6px 0;font-size:16px}.x-lowline b{display:inline-block;min-width:44px;font-size:12px;letter-spacing:.06em;text-transform:uppercase}.x-out{color:#C62828}.x-lw{color:#B45309}' +
     '.x-khide{display:none!important}td.x-kcell{display:flex;align-items:center;gap:12px;min-height:64px}.x-kpic{flex:none;width:56px;height:56px;border-radius:50%;object-fit:cover;box-shadow:0 1px 3px rgba(0,0,0,.4)}' +
     '';
   document.head.appendChild(st);
@@ -76,7 +87,47 @@
       return html.slice(0, r1[1]) + card + html.slice(r1[1]);
     } catch (e) { return html; }
   }
-  function view() { var w = ui.kinvTab === 'whole' || ui.kinvTab === 'centrico'; return tabs() + (w ? (BASE ? (ui.kinvTab === 'whole' ? withFreezer(BASE()) : BASE()) : '') : prepCount()); }
+  /* ---- Prepped as "what's low" ---- */
+  function pDay() { if (!ui.prepDate) ui.prepDate = iso(new Date()); return ui.prepDate; }
+  function pDoc() { return (S.prep && S.prep[pDay()]) || {}; }
+  function isMgr() { var m = false; try { m = typeof MGR !== 'undefined' && !!MGR; } catch (e) {} var inC = false; try { inC = !!(window.parent && window.parent !== window); } catch (e) { inC = true; } return m || inC; }
+  function lowView() {
+    var d = pDay(), day = pDoc(), low = day.low || {}, groups = kGroups(), outs = [], lows = [];
+    groups.forEach(function (g) { g[1].forEach(function (x) { if (low[x[0]] === 'out') outs.push(x[1]); else if (low[x[0]] === 'low') lows.push(x[1]); }); });
+    var chk = day.check && day.check.at ? day.check : null;
+    var top = '<section class="card x-lowtop' + (outs.length ? ' edge' : '') + '"><div class="cardhead"><h3>To prep</h3><span class="count">' + (outs.length + lows.length ? outs.length + ' out \u00b7 ' + lows.length + ' low' : 'Nothing marked') + '</span></div>' +
+      (outs.length ? '<p class="x-lowline"><b class="x-out">Out</b> ' + outs.map(esc).join(', ') + '</p>' : '') + (lows.length ? '<p class="x-lowline"><b class="x-lw">Low</b> ' + lows.map(esc).join(', ') + '</p>' : '') +
+      (!outs.length && !lows.length ? '<p class="status">Walk each station. Tap what is low. Tap twice if it is out. Leave the rest alone.</p>' : '') +
+      '<div class="nav"><button type="button" class="btn primary" data-klowdone>' + (chk ? 'Checked again' : 'Done checking') + '</button>' + (chk ? '<span class="status">Checked by ' + esc(chk.by || 'someone') + ' at ' + new Date(chk.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + '</span>' : '<span class="status">Tap when you have walked every station.</span>') + '</div></section>';
+    var cards = groups.map(function (g) {
+      var n = g[1].filter(function (x) { return low[x[0]]; }).length;
+      return '<section class="card"><div class="cardhead"><h3>' + esc(g[0]) + '</h3><span class="count">' + (n ? n + ' marked' : 'All fine') + '</span></div><div class="x-tiles">' + g[1].map(function (x) {
+        var st = low[x[0]] || '', src = picFor(x[0], x[1]);
+        return '<button type="button" class="x-tile' + (st ? ' ' + st : '') + '" data-klow="' + esc(x[0]) + '" aria-label="' + esc(x[1]) + (st ? ', ' + st : ', fine') + '">' + (src ? '<img src="' + src + '" alt="">' : '<span class="x-nopic"></span>') + '<b>' + esc(x[1]) + '</b><i>' + (st === 'out' ? 'OUT' : st === 'low' ? 'LOW' : '') + '</i></button>';
+      }).join('') + '</div></section>';
+    }).join('');
+    var nav = typeof prepNav === 'function' ? prepNav() : '';
+    return '<h2>What\u2019s low?</h2><p class="status">One tap: low. Two taps: out. Three taps: back to fine.</p>' + nav + top + cards +
+      (isMgr() ? '<p class="nav"><button type="button" class="btn" data-kedit="1">Edit pars and items</button></p>' : '');
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-klow],[data-klowdone],[data-kedit]'); if (!t) return;
+    e.preventDefault(); e.stopPropagation();
+    if (t.dataset.kedit != null) { ui.kprepEdit = t.dataset.kedit === '1'; render(); window.scrollTo(0, 0); return; }
+    var d = pDay(); S.prep = S.prep || {}; var day = S.prep[d] = Object.assign({}, S.prep[d]);
+    if (t.hasAttribute('data-klowdone')) {
+      var who = ''; try { who = (typeof whoName === 'function' && whoName()) || (ui.who && ui.who.name) || ''; } catch (x) {}
+      if (!who) { who = (prompt('Your first name') || '').trim(); if (!who) return; }
+      day.check = { at: Date.now(), by: who }; save('prep/' + d, { check: day.check }); render(); return;
+    }
+    var id = t.dataset.klow, cur = (day.low || {})[id] || '', nx = cur === '' ? 'low' : cur === 'low' ? 'out' : null;
+    var par = null; try { par = parOf(id); } catch (x) {} par = par == null || par === '' || isNaN(+par) ? null : +par;
+    var oh = nx === 'out' ? 0 : nx === 'low' ? (par != null ? Math.round(par * 5) / 10 : 0.5) : (par != null ? par : null);
+    var lo = {}; lo[id] = nx; var o = {}; o[id] = oh;
+    day.low = Object.assign({}, day.low, lo); day.oh = Object.assign({}, day.oh, o);
+    save('prep/' + d, { low: lo, oh: o }); render();
+  }, true);
+  function view() { var w = ui.kinvTab === 'whole' || ui.kinvTab === 'centrico'; return tabs() + (w ? (BASE ? (ui.kinvTab === 'whole' ? withFreezer(BASE()) : BASE()) : '') : (ui.kprepEdit && isMgr() ? '<p class="nav"><button type="button" class="btn" data-kedit="0">Back to What\u2019s low</button></p>' + prepCount() : lowView())); }
   /* Whole product and From Céntrico share the Saturday count; each shows only its own areas. */
   function split() {
     if (ui.tab !== 'inventory' || (ui.kinvTab !== 'whole' && ui.kinvTab !== 'centrico')) { Array.prototype.forEach.call(document.querySelectorAll('.x-khide'), function (x) { x.classList.remove('x-khide'); }); return; }
@@ -103,10 +154,10 @@
     if (a && Array.isArray(a.items) && a.items.length) return;
     S.invitems.areas = Object.assign({}, S.invitems.areas); S.invitems.areas.freezer = { name: 'freezer', items: FRZ.slice() };
   }
-  var DROP = [[/pizza/i, 'p_friedchx', /crispy fried chicken/i]];
+  var DROP = [[/pizza/i, 'p_friedchx', /crispy fried chicken/i], [/^proteins$/i, '*', /./]];
   function drop() {
-    if (typeof PREP !== 'undefined') PREP.forEach(function (g) { DROP.forEach(function (d) { if (d[0].test(g[0])) g[1] = g[1].filter(function (x) { return x[0] !== d[1] && !d[2].test(x[1]); }); }); });
-    if (S.kinv && Array.isArray(S.kinv.items)) S.kinv.items = S.kinv.items.filter(function (x) { return !DROP.some(function (d) { return d[0].test(x.section || '') && (x.id === d[1] || d[2].test(x.name || '')); }); });
+    if (typeof PREP !== 'undefined') PREP.forEach(function (g) { DROP.forEach(function (d) { if (d[0].test(g[0])) g[1] = d[1] === '*' ? [] : g[1].filter(function (x) { return x[0] !== d[1] && !d[2].test(x[1]); }); }); });
+    if (S.kinv && Array.isArray(S.kinv.items)) S.kinv.items = S.kinv.items.filter(function (x) { return !DROP.some(function (d) { return d[0].test(x.section || '') && (d[1] === '*' || x.id === d[1] || d[2].test(x.name || '')); }); });
   }
   function hook() { if (VIEWS.inventory !== view) { BASE = VIEWS.inventory; VIEWS.inventory = view; if (ui.tab === 'inventory') render(); } }
   (function start() {

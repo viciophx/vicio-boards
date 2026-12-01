@@ -39,3 +39,5 @@ try { var np = document.createElement('script'); np.src = 'navplus.js?v=' + Date
 try { var m27 = document.createElement('script'); m27.src = 'menu27.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(m27); } catch (e) {}
 /* Cocktail and beer menu as printed Nov 27 2026 is live (drinks27.js). FOH only. */
 try { var d27 = document.createElement('script'); d27.src = 'drinks27.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(d27); } catch (e) {}
+/* The iPhone version: icon home screen and full-screen pages on phones (phone.js, Nov 30 2026). Both boards; loaded last. */
+try { var ph = document.createElement('script'); ph.src = 'phone.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(ph); } catch (e) {}
