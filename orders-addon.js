@@ -8,7 +8,16 @@
      until the guest is reached, with how the guest wants to hear back.
      Text opens the phone's own messages with the ready time typed in, sent from the shop phone; Texted logs it.
      Call shows the number large with Called / No answer. No guest reply: the card stays open and turns yellow after about 10 minutes.
-     An order the kitchen has not accepted after 5 minutes escalates here: the card blinks red, with a sound every 20 seconds. */
+     An order the kitchen has not accepted after 5 minutes escalates here: the card blinks red, with a sound every 20 seconds.
+   Sound (fixed Dec 3 2026, Eric: "when we get an online order, it doesn't make a sound"):
+     - The alert is a real audio file (built here as a WAV) played through one <audio> element. iPads let that element play
+       later once it has played from any tap, and it is not silenced by the mute setting the way Web Audio is. Web Audio is the
+       backup, with the audio session set to playback so it ignores mute where Safari allows.
+     - Any tap anywhere on the board turns the sound on, every time the page loads (the boards reload themselves after each
+       update), not only on iPads that had it on before.
+     - Until it is on, the kitchen board shows a red bar at the top: "Order sound is OFF. Tap anywhere to turn it on."
+     - The sound is checked again when the screen wakes up, and a sleeping audio context is woken before each alert.
+     - Louder and longer: four notes, twice. "Test sound" buttons on the red bar and at the top of the Online orders screen. */
 (function () {
   if (window.__vicioOrders) return;
   window.__vicioOrders = true;
@@ -54,20 +63,101 @@
   }
 
   /* ---------- sound ---------- */
-  function beep(kind) {
-    if (!soundOn || !ctx) return;
-    var notes = kind === 'esc' ? [880, 660, 880, 660] : kind === 'foh' ? [740, 988] : [988, 1319, 988, 1319];
-    notes.forEach(function (f, i) {
-      var o = ctx.createOscillator(), g = ctx.createGain(), at = ctx.currentTime + i * 0.22;
-      o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.25, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.2);
-      o.connect(g); g.connect(ctx.destination); o.start(at); o.stop(at + 0.21);
+  var snd = null, unlocked = false, tested = '';
+  /* Build the alert as a WAV file in memory: kind 'new' (kitchen), 'esc' (FOH, kitchen too slow), 'foh' (FOH confirm). */
+  var WAV = {};
+  function wavUrl(kind) {
+    if (WAV[kind]) return WAV[kind];
+    var notes = kind === 'esc' ? [880, 660, 880, 660] : kind === 'foh' ? [740, 988, 740, 988] : [988, 1319, 988, 1319];
+    var rate = 22050, nl = 0.17, gap = 0.05, pause = 0.3, reps = 2;
+    var seq = []; for (var r = 0; r < reps; r++) { notes.forEach(function (f) { seq.push([f, nl]); seq.push([0, gap]); }); seq.push([0, pause]); }
+    var total = Math.ceil(seq.reduce(function (a, x) { return a + x[1]; }, 0) * rate), data = new Int16Array(total), i = 0;
+    seq.forEach(function (x) {
+      var n = Math.round(x[1] * rate);
+      for (var k = 0; k < n && i < total; k++, i++) {
+        if (!x[0]) { data[i] = 0; continue; }
+        var tt = k / rate, env = Math.min(1, k / (0.006 * rate)) * Math.min(1, (n - k) / (0.02 * rate));
+        var w = Math.sin(2 * Math.PI * x[0] * tt), sq = w > 0 ? 1 : -1;
+        data[i] = Math.round(32767 * 0.9 * env * (0.55 * sq + 0.45 * w));
+      }
+    });
+    WAV[kind] = makeWav(data, rate); return WAV[kind];
+  }
+  function makeWav(data, rate) {
+    var buf = new ArrayBuffer(44 + data.length * 2), v = new DataView(buf), w = function (o, str) { for (var j = 0; j < str.length; j++) v.setUint8(o + j, str.charCodeAt(j)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + data.length * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, data.length * 2, true);
+    for (var j = 0; j < data.length; j++) v.setInt16(44 + j * 2, data[j], true);
+    return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+  }
+  function silentUrl() { if (!WAV.silent) WAV.silent = makeWav(new Int16Array(2205), 22050); return WAV.silent; }
+  function audioEl() { if (!snd) { snd = document.createElement('audio'); snd.setAttribute('playsinline', ''); snd.preload = 'auto'; snd.style.display = 'none'; document.body.appendChild(snd); } return snd; }
+  function webCtx() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') ctx.resume(); } catch (e) { ctx = null; }
+    return ctx;
+  }
+  /* Must run inside a tap: wakes both the audio element and Web Audio so later alerts can play without a tap. */
+  function unlock(withSound) {
+    webCtx();
+    var a = audioEl();
+    try {
+      a.src = withSound ? wavUrl(KITCHEN ? 'new' : 'foh') : silentUrl(); a.currentTime = 0;
+      var pr = a.play();
+      if (pr && pr.then) pr.then(function () { unlocked = true; soundOn = true; draw(); banner(); }, function () { unlocked = false; draw(); banner(); });
+      else { unlocked = true; soundOn = true; }
+    } catch (e) { unlocked = false; }
+    try { localStorage.setItem('vicio_ord_sound', '1'); } catch (e) {}
+    keepAwake();
+  }
+  function webBeep(kind) {
+    var c = webCtx(); if (!c) return;
+    var notes = kind === 'esc' ? [880, 660, 880, 660] : kind === 'foh' ? [740, 988, 740, 988] : [988, 1319, 988, 1319];
+    notes.concat(notes).forEach(function (f, i) {
+      var o = c.createOscillator(), g = c.createGain(), at = c.currentTime + 0.05 + i * 0.22 + (i >= notes.length ? 0.3 : 0);
+      o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.6, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.19);
+      o.connect(g); g.connect(c.destination); o.start(at); o.stop(at + 0.2);
     });
   }
-  function enableSound() {
-    try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); soundOn = true; beep('foh'); } catch (e) { soundOn = false; }
-    try { localStorage.setItem('vicio_ord_sound', '1'); } catch (e) {}
-    keepAwake(); draw();
+  function beep(kind) {
+    lastBeep = Date.now();
+    var a = audioEl();
+    try {
+      a.src = wavUrl(kind); a.currentTime = 0;
+      var pr = a.play();
+      if (pr && pr.then) pr.then(function () { if (!unlocked) { unlocked = true; soundOn = true; banner(); draw(); } }, function () { unlocked = false; soundOn = false; banner(); draw(); webBeep(kind); });
+    } catch (e) { webBeep(kind); }
   }
+  /* The Test sound button: plays the real alert from a tap, so it also turns the sound on. */
+  function testSound() {
+    webCtx();
+    var a = audioEl(), kind = KITCHEN ? 'new' : 'foh';
+    try {
+      a.src = wavUrl(kind); a.currentTime = 0;
+      var pr = a.play();
+      var ok = function () { unlocked = true; soundOn = true; tested = t('Playing now. Heard nothing? Turn the volume up with the side buttons, and check the iPad is not on mute (swipe down from the top right corner).', 'Sonando. ¿No se oye? Sube el volumen con los botones del lado y revisa que el iPad no esté en silencio (desliza hacia abajo desde la esquina superior derecha).'); draw(); banner(); };
+      var bad = function () { unlocked = false; tested = t('The iPad blocked the sound. Tap Test sound once more.', 'El iPad bloqueó el sonido. Toca Probar sonido otra vez.'); webBeep(kind); draw(); banner(); };
+      if (pr && pr.then) pr.then(ok, bad); else ok();
+    } catch (e) { webBeep(kind); }
+    try { localStorage.setItem('vicio_ord_sound', '1'); } catch (e) {}
+    keepAwake();
+    clearTimeout(testSound.tm); testSound.tm = setTimeout(function () { tested = ''; draw(); banner(); }, 15000);
+  }
+  function enableSound() { unlock(true); draw(); }
+  /* The red bar on the kitchen board while the sound is off, with the same Test sound button. */
+  function banner() {
+    var b = document.getElementById('vo-sbar');
+    var show = KITCHEN && !unlocked;
+    if (!show && !tested) { if (b) b.remove(); document.body.classList.remove('vo-sbar-on'); return; }
+    if (!b) { b = document.createElement('div'); b.id = 'vo-sbar'; b.setAttribute('role', 'status'); document.body.appendChild(b); }
+    b.className = unlocked ? 'ok' : '';
+    b.innerHTML = '<span>' + (unlocked ? (tested || t('Order sound is on.', 'El sonido de pedidos está activado.')) : t('Order sound is OFF. Tap anywhere to turn it on.', 'El sonido de pedidos está APAGADO. Toca la pantalla para activarlo.')) + '</span>' +
+      '<button type="button" data-vo-test>' + t('Test sound', 'Probar sonido') + '</button>';
+    document.body.classList.toggle('vo-sbar-on', true);
+  }
+  /* Any tap anywhere turns the sound on, after every reload. */
+  document.addEventListener('pointerdown', function (e) { if (!unlocked && !(e.target.closest && e.target.closest('[data-vo-test]'))) unlock(false); }, true);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { try { if (ctx && ctx.state !== 'running') ctx.resume(); } catch (e) {} } });
   function keepAwake() { try { if (navigator.wakeLock && !wake) navigator.wakeLock.request('screen').then(function (w) { wake = w; w.addEventListener('release', function () { wake = null; }); }, function () {}); } catch (e) {} }
   document.addEventListener('visibilitychange', function () { if (!document.hidden && soundOn) keepAwake(); });
 
@@ -121,13 +211,14 @@
     '#vo .vo-mute{color:var(--muted,#A1A1AA);font-size:14px;margin:0}#vo .vo-empty{color:var(--muted,#A1A1AA);border:1px dashed var(--line,#2E2E34);border-radius:12px;padding:14px;text-align:center}' +
     '#vo .vo-set{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;background:var(--surface,#1B1B1F);border:1px solid var(--line,#2E2E34);border-radius:14px;padding:12px 14px}' +
     '#vo .vo-set b{font:700 26px var(--f-mono,ui-monospace,monospace)}#vo input.vo-in{font:500 16px var(--f-body,system-ui);background:var(--bg,#111);color:var(--ink,#EDEDF0);border:1px solid var(--line,#2E2E34);border-radius:9px;padding:9px 11px;min-height:46px;flex:1 1 200px}' +
+    '#vo-sbar{position:fixed;left:0;right:0;top:0;z-index:2147482999;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px;background:var(--cherry,#C4161C);color:#fff;font:700 16px var(--f-body,system-ui);text-align:center;animation:vo-sb 1.4s ease-in-out infinite}#vo-sbar.ok{background:#166534;animation:none}#vo-sbar button{appearance:none;border:2px solid #fff;background:rgba(0,0,0,.2);color:#fff;border-radius:999px;padding:8px 16px;min-height:44px;font:700 15px var(--f-body,system-ui);cursor:pointer}@keyframes vo-sb{50%{filter:brightness(1.25)}}@media (prefers-reduced-motion:reduce){#vo-sbar{animation:none}}body.vo-sbar-on{padding-top:60px}' +
     '#vo .vo-flash{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:var(--cherry,#C4161C);color:#fff;padding:10px 18px;border-radius:999px;font-weight:700;z-index:3}';
   function mount() {
     if (document.getElementById('vo-fab')) return;
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     var b = document.createElement('button'); b.id = 'vo-fab'; b.type = 'button'; document.body.appendChild(b);
     var p = document.createElement('div'); p.id = 'vo'; p.hidden = true; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Online orders'); document.body.appendChild(p);
-    try { if (localStorage.getItem('vicio_ord_sound') === '1') { /* a tap anywhere turns the sound back on after a reload */ document.addEventListener('pointerdown', function once() { document.removeEventListener('pointerdown', once, true); if (!soundOn) enableSound(); }, true); } } catch (e) {}
+    banner();
     fab();
   }
   function fab() {
@@ -239,7 +330,8 @@
     var L = list(), y = p.scrollTop, inputs = {};
     p.querySelectorAll('input.vo-in').forEach(function (i) { if (i.id && i.value) inputs[i.id] = i.value; });
     var top = '<div class="vo-top"><h2>' + (KITCHEN ? t('Online orders · BOH', 'Pedidos en línea · Cocina') : t('Online orders · FOH', 'Pedidos en línea · FOH')) + '</h2><div class="vo-row">' +
-      (soundOn ? '<span class="vo-st">' + t('Sound on', 'Sonido activado') + '</span>' : '<button type="button" class="vo-b red" data-vo="sound">' + t('Tap to turn on order sound', 'Toca para activar el sonido') + '</button>') +
+      (unlocked ? '<span class="vo-st">' + t('Sound on', 'Sonido activado') + '</span>' : '<button type="button" class="vo-b red" data-vo="sound">' + t('Tap to turn on order sound', 'Toca para activar el sonido') + '</button>') +
+      '<button type="button" class="vo-b" data-vo-test>' + t('Test sound', 'Probar sonido') + '</button>' +
       '<button type="button" class="vo-b" data-vo="close">' + t('Back to the board', 'Volver al tablero') + '</button></div></div>';
     var body = '';
     if (!store()) body = '<p class="vo-empty">' + t('Connecting to the shared board…', 'Conectando al tablero…') + '</p>';
@@ -259,11 +351,11 @@
       var waitK = L.filter(function (o) { return o.st === 'new' && mins(o.created) < SET.escalate; });
       var past = L.filter(function (o) { return /done|canceled/.test(o.st) || (o.st === 'declined' && o.reach); }).reverse().slice(0, 10);
       body = (esc.length ? '<h3>' + t('Kitchen has not accepted', 'Cocina no ha aceptado') + '</h3><div class="vo-cards">' + esc.map(fohCard).join('') + '</div>' : '') +
-        (waitK.length ? '<h3>' + t('Just in, waiting for the kitchen', 'Reci\u00e9n llegados, esperando a cocina') + ' (' + waitK.length + ')</h3><div class="vo-cards">' + waitK.map(fohCard).join('') + '</div>' : '') +
+        (waitK.length ? '<h3>' + t('Just in, waiting for the kitchen', 'Recién llegados, esperando a cocina') + ' (' + waitK.length + ')</h3><div class="vo-cards">' + waitK.map(fohCard).join('') + '</div>' : '') +
         '<h3>' + t('Accepted, awaiting payment', 'Aceptados, falta pagar') + ' (' + live.length + ')</h3>' + (live.length ? '<div class="vo-cards">' + live.map(fohCard).join('') + '</div>' : '<p class="vo-empty">' + t('Nothing to confirm.', 'Nada que confirmar.') + '</p>') +
         (past.length ? '<h3>' + t('Closed tonight', 'Cerrados esta noche') + '</h3><div class="vo-cards">' + past.map(function (o) { return '<div class="vo-c"><div class="vo-h"><div><b>#' + h(o.code) + ' · ' + h(o.name) + '</b><div class="vo-st">' + h(stName(o)) + ' · $' + h(o.total) + '</div></div></div></div>'; }).join('') + '</div>' : '');
     }
-    p.innerHTML = '<div class="vo-w">' + top + body + '</div>';
+    p.innerHTML = '<div class="vo-w">' + top + (tested ? '<p class="vo-mute" role="status">' + h(tested) + '</p>' : '') + body + '</div>';
     Object.keys(inputs).forEach(function (k) { var i = document.getElementById(k); if (i) i.value = inputs[k]; });
     p.scrollTop = y;
   }
@@ -276,7 +368,8 @@
   }
 
   document.addEventListener('click', function (e) {
-    if (e.target.closest('#vo-fab')) { if (!soundOn) enableSound(); setOpen(true); return; }
+    if (e.target.closest && e.target.closest('[data-vo-test]')) { e.preventDefault(); testSound(); return; }
+    if (e.target.closest('#vo-fab')) { if (!unlocked) unlock(false); setOpen(true); return; }
     var b = e.target.closest('#vo [data-vo]'); if (!b) return;
     var a = b.dataset.vo, id = b.dataset.id, o = id && orders[id], by = who();
     if (a === 'sound') return enableSound();
