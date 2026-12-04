@@ -211,7 +211,7 @@
     '#vo .vo-mute{color:var(--muted,#A1A1AA);font-size:14px;margin:0}#vo .vo-empty{color:var(--muted,#A1A1AA);border:1px dashed var(--line,#2E2E34);border-radius:12px;padding:14px;text-align:center}' +
     '#vo .vo-set{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;background:var(--surface,#1B1B1F);border:1px solid var(--line,#2E2E34);border-radius:14px;padding:12px 14px}' +
     '#vo .vo-set b{font:700 26px var(--f-mono,ui-monospace,monospace)}#vo input.vo-in{font:500 16px var(--f-body,system-ui);background:var(--bg,#111);color:var(--ink,#EDEDF0);border:1px solid var(--line,#2E2E34);border-radius:9px;padding:9px 11px;min-height:46px;flex:1 1 200px}' +
-    '#vo-sbar{position:fixed;left:0;right:0;top:0;z-index:2147482999;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px;background:var(--cherry,#C4161C);color:#fff;font:700 16px var(--f-body,system-ui);text-align:center;animation:vo-sb 1.4s ease-in-out infinite}#vo-sbar.ok{background:#166534;animation:none}#vo-sbar button{appearance:none;border:2px solid #fff;background:rgba(0,0,0,.2);color:#fff;border-radius:999px;padding:8px 16px;min-height:44px;font:700 15px var(--f-body,system-ui);cursor:pointer}@keyframes vo-sb{50%{filter:brightness(1.25)}}@media (prefers-reduced-motion:reduce){#vo-sbar{animation:none}}body.vo-sbar-on{padding-top:60px}' +
+    '#vo-sbar{position:fixed;left:0;right:0;top:0;z-index:2147482999;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px;background:var(--cherry,#C4161C);color:#fff;font:700 16px var(--f-body,system-ui);text-align:center;animation:vo-sb 1.4s ease-in-out infinite}#vo-sbar.ok{background:#166534;animation:none}#vo-sbar.ok button{background:#22C55E;color:#04230F}#vo-sbar button{appearance:none;border:2px solid #fff;background:#16A34A;color:#fff;border-radius:999px;padding:8px 16px;min-height:44px;font:700 15px var(--f-body,system-ui);cursor:pointer}@keyframes vo-sb{50%{filter:brightness(1.25)}}@media (prefers-reduced-motion:reduce){#vo-sbar{animation:none}}body.vo-sbar-on{padding-top:60px}' +
     '#vo .vo-flash{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:var(--cherry,#C4161C);color:#fff;padding:10px 18px;border-radius:999px;font-weight:700;z-index:3}';
   function mount() {
     if (document.getElementById('vo-fab')) return;
@@ -331,7 +331,7 @@
     p.querySelectorAll('input.vo-in').forEach(function (i) { if (i.id && i.value) inputs[i.id] = i.value; });
     var top = '<div class="vo-top"><h2>' + (KITCHEN ? t('Online orders · BOH', 'Pedidos en línea · Cocina') : t('Online orders · FOH', 'Pedidos en línea · FOH')) + '</h2><div class="vo-row">' +
       (unlocked ? '<span class="vo-st">' + t('Sound on', 'Sonido activado') + '</span>' : '<button type="button" class="vo-b red" data-vo="sound">' + t('Tap to turn on order sound', 'Toca para activar el sonido') + '</button>') +
-      '<button type="button" class="vo-b" data-vo-test>' + t('Test sound', 'Probar sonido') + '</button>' +
+      '<button type="button" class="vo-b go" data-vo-test>' + t('Test sound', 'Probar sonido') + '</button>' +
       '<button type="button" class="vo-b" data-vo="close">' + t('Back to the board', 'Volver al tablero') + '</button></div></div>';
     var body = '';
     if (!store()) body = '<p class="vo-empty">' + t('Connecting to the shared board…', 'Conectando al tablero…') + '</p>';
