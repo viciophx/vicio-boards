@@ -67,7 +67,7 @@
       '#rail #tabs .x-gbtn,#rail #tabs .x-sbtn,#rail #x-subnav button{flex-direction:column!important;gap:2px!important;font-size:10.5px!important;padding:4px 7px!important;min-height:48px!important}' +
       '#rail #tabs .x-gbtn .x-ic,#rail #tabs .x-sbtn svg,#rail #x-subnav .x-ic{width:20px!important;height:20px!important}' +
       '#rail #x-subnav small{display:none}#rail .lang{flex:none;margin-left:auto}' +
-      'html body #rail>.lang{appearance:none;border:1px solid var(--line,#E4E4E7);background:var(--surface,#fff);color:var(--ink,#111);border-radius:10px;padding:8px 12px;font:700 13px var(--f-mono,ui-monospace,monospace);min-height:40px;cursor:pointer}' +
+      'html body #rail>.lang{appearance:none;border:1px solid var(--line,#E4E4E7);background:var(--surface,#fff);color:var(--ink,#111);border-radius:10px;padding:8px 12px;font:700 13px var(--f-body,system-ui);min-height:40px;cursor:pointer;white-space:nowrap}' +
     '}';
   function svcRail() {
     try {
@@ -97,6 +97,24 @@
     window.addEventListener('resize', svcRail);
     setInterval(svcRail, 1000);
     render();
+  })();
+  /* The language button says the language it switches to, in full: "Español" on an English board, "English" on a Spanish
+     one (Eric, Dec 5 2026: "change es to espanol and en to english"). Both boards. */
+  function langLabel() {
+    try {
+      var es = typeof lang === 'function' ? lang() === 'es' : (typeof ui !== 'undefined' && ui.lang === 'es');
+      var want = es ? 'English' : 'Español';
+      document.querySelectorAll('button.lang').forEach(function (b) { if (b.textContent !== want) b.textContent = want; });
+    } catch (e) {}
+  }
+  (function wrapLang() {
+    if (typeof render !== 'function') return setTimeout(wrapLang, 200);
+    if (render.__xlang) return;
+    var r0 = render;
+    render = function () { var x = r0.apply(this, arguments); langLabel(); return x; };
+    render.__xlang = true;
+    setInterval(langLabel, 1000);
+    langLabel();
   })();
   /* Online orders box (Eric, Dec 5 2026: "tighten up the box for boh"): four cards across on the kitchen, no Pickup and
      price line on kitchen cards, smaller names, a slimmer box when it sits inside Service, and a late order flashes a thick
