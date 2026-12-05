@@ -51,3 +51,5 @@ try { var rf = document.createElement('script'); rf.src = 'refs.js?v=' + Date.no
 try { var tg = document.createElement('script'); tg.src = 'tight.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(tg); } catch (e) {}
 /* Navigation that takes less room on the iPads (navtight.js, Dec 5 2026). Both boards; loaded last. */
 try { var nt = document.createElement('script'); nt.src = 'navtight.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(nt); } catch (e) {}
+/* On deck tick times and the 4-hour toss-by for pizzas held out of the fridge (ondeck.js, Dec 5 2026). Kitchen only. */
+try { var od = document.createElement('script'); od.src = 'ondeck.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(od); } catch (e) {}
