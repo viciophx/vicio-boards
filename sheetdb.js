@@ -25,7 +25,7 @@
     } catch (e) {}
     document.addEventListener('DOMContentLoaded', function () {
       var b = document.createElement('div');
-      b.innerHTML = '<b>TRAINING</b> \u00b7 practice only, nothing is saved to the real board <button type="button" id="vt-reset">Reset</button> <a href="' + location.pathname + '">Exit</a>';
+      b.innerHTML = '<b>TRAINING</b> · practice only, nothing is saved to the real board <button type="button" id="vt-reset">Reset</button> <a href="' + location.pathname + '">Exit</a>';
       b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(6px + env(safe-area-inset-top,0px));z-index:2147483647;background:#1F6FEB;color:#fff;font:600 13px system-ui,-apple-system,sans-serif;padding:6px 8px 6px 14px;border-radius:999px;display:flex;gap:10px;align-items:center;box-shadow:0 4px 16px rgba(0,0,0,.3)';
       document.body.appendChild(b);
       var st = document.createElement('style'); st.textContent = '#vt-reset,.vt-x{font:600 13px system-ui;border:0;border-radius:999px;padding:4px 10px;background:#fff;color:#1F6FEB;cursor:pointer}' + 'div[style*="1F6FEB"] a{color:#fff;font-weight:700;padding:4px 6px}'; document.head.appendChild(st);
@@ -36,7 +36,7 @@
     });
   }
   try { var xs = document.createElement('script'); xs.src = (PREVIEW ? 'extras-preview.js' : 'extras.js') + '?v=' + Date.now(); (document.head || document.documentElement).appendChild(xs); } catch (e) {}
-  /* FOH layout (foh-layout.js, Nov 8 2026): the one-row Today header and Checklists \u00b7 Host \u00b7 Expo. It waits for extras.js on its own. */
+  /* FOH layout (foh-layout.js, Nov 8 2026): the one-row Today header and Checklists · Host · Expo. It waits for extras.js on its own. */
   try { var fl = document.createElement('script'); fl.src = 'foh-layout.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(fl); } catch (e) {}
   /* Dough week (dough.js, Nov 13 2026): one Thursday batch whose steps follow the day the dough was made. Kitchen board only;
      it waits for the board on its own. */
@@ -44,7 +44,7 @@
   /* AM shift checklists (amshift.js, Nov 14 2026): on a day with a Vicio shift before 3 PM, AM open, AM hand off and PM takeover
      lists. FOH board only; it waits for the board on its own. */
   try { if (window.VICIO_BOARD === 'foh') { var am = document.createElement('script'); am.src = 'amshift.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(am); } } catch (e) {}
-  if (PREVIEW) document.addEventListener('DOMContentLoaded', function () { var b = document.createElement('div'); b.textContent = 'PREVIEW \u00b7 not live yet'; b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:6px;z-index:2147483647;background:#F0A43A;color:#111;font:700 12px system-ui;letter-spacing:.08em;padding:4px 12px;border-radius:999px;pointer-events:none'; document.body.appendChild(b); });
+  if (PREVIEW) document.addEventListener('DOMContentLoaded', function () { var b = document.createElement('div'); b.textContent = 'PREVIEW · not live yet'; b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:6px;z-index:2147483647;background:#F0A43A;color:#111;font:700 12px system-ui;letter-spacing:.08em;padding:4px 12px;border-radius:999px;pointer-events:none'; document.body.appendChild(b); });
   /* Online pickup orders (orders-addon.js): the same screen Colette's Board runs, so the iPads hear and work orders too.
      It waits for the store, so it is fine to load before the PIN. ord and osettings are shared across the boards. */
   try { var os = document.createElement('script'); os.src = 'orders-addon.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(os); } catch (e) {}
@@ -59,7 +59,10 @@
         if (v === build) return;
         var a = document.activeElement;
         if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || document.getElementById('vicio-pin')) return;
-        location.reload();
+        /* The page, config.js and sheetdb.js load without a version tag, so the iPad's browser can keep an old copy for up to
+           10 minutes after an update (Dec 5 2026). Fetch them fresh into the cache first, then reload. */
+        var fresh = function (u) { try { return fetch(u, { cache: 'reload' }).catch(function () {}); } catch (e) { return Promise.resolve(); } };
+        Promise.all([fresh(location.pathname), fresh('config.js'), fresh('sheetdb.js')]).then(function () { location.reload(); }, function () { location.reload(); });
       }).catch(function () {});
     }
     check();
@@ -106,17 +109,17 @@
       wrap.id = 'vicio-pin';
       wrap.setAttribute('style', 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(24,24,27,.72);font:16px/1.45 system-ui,-apple-system,sans-serif;color:#18181B');
       wrap.innerHTML = '<form style="width:min(100%,360px);background:#fff;border-top:8px solid #8B1E1E;border-radius:12px;padding:24px;box-shadow:0 12px 40px rgba(0,0,0,.3)">' +
-        '<h2 style="margin:0 0 4px;font-size:22px">Team PIN</h2><p style="margin:0 0 14px;color:#5E5E66">Ask a manager for it. This device remembers it.<br>P\u00eddelo a un gerente. Este aparato lo recuerda.</p>' +
+        '<h2 style="margin:0 0 4px;font-size:22px">Team PIN</h2><p style="margin:0 0 14px;color:#5E5E66">Ask a manager for it. This device remembers it.<br>Pídelo a un gerente. Este aparato lo recuerda.</p>' +
         '<input id="vicio-pin-in" type="tel" inputmode="numeric" autocomplete="one-time-code" placeholder="PIN" aria-label="Team PIN" style="width:100%;box-sizing:border-box;font-size:28px;letter-spacing:.2em;text-align:center;padding:12px;border:2px solid #E4E2DF;border-radius:10px;color:#18181B;background:#fff">' +
-        '<p id="vicio-pin-err" style="min-height:1.4em;margin:8px 0 10px;color:#8B1E1E;font-weight:600">' + (tried ? 'That PIN didn\u2019t work. Try again. \u00b7 Ese PIN no funcion\u00f3. Int\u00e9ntalo de nuevo.' : '') + '</p>' +
-        '<button type="submit" style="width:100%;font:600 17px system-ui,-apple-system,sans-serif;background:#8B1E1E;color:#fff;border:0;border-radius:10px;padding:14px;cursor:pointer">Enter \u00b7 Entrar</button></form>';
+        '<p id="vicio-pin-err" style="min-height:1.4em;margin:8px 0 10px;color:#8B1E1E;font-weight:600">' + (tried ? 'That PIN didn’t work. Try again. · Ese PIN no funcionó. Inténtalo de nuevo.' : '') + '</p>' +
+        '<button type="submit" style="width:100%;font:600 17px system-ui,-apple-system,sans-serif;background:#8B1E1E;color:#fff;border:0;border-radius:10px;padding:14px;cursor:pointer">Enter · Entrar</button></form>';
       (document.body || document.documentElement).appendChild(wrap);
       var inp = wrap.querySelector('#vicio-pin-in'), err = wrap.querySelector('#vicio-pin-err');
       setTimeout(function () { try { inp.focus(); } catch (e) {} }, 50);
       wrap.querySelector('form').addEventListener('submit', function (e) {
         e.preventDefault();
         var v = String(inp.value || '').trim();
-        if (!v) { err.textContent = 'Type the PIN first. \u00b7 Escribe el PIN primero.'; inp.focus(); return; }
+        if (!v) { err.textContent = 'Type the PIN first. · Escribe el PIN primero.'; inp.focus(); return; }
         setPin(v); wrap.remove(); asking = null; resolve(true);
       });
     });
