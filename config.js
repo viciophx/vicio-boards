@@ -53,3 +53,5 @@ try { var tg = document.createElement('script'); tg.src = 'tight.js?v=' + Date.n
 try { var nt = document.createElement('script'); nt.src = 'navtight.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(nt); } catch (e) {}
 /* On deck tick times and the 4-hour toss-by for pizzas held out of the fridge (ondeck.js, Dec 5 2026). Kitchen only. */
 try { var od = document.createElement('script'); od.src = 'ondeck.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(od); } catch (e) {}
+/* FOH: always-on Tonight buttons, a one-row top, tighter Host and Expo (fohnav.js, Dec 5 2026). FOH only. */
+try { var fn = document.createElement('script'); fn.src = 'fohnav.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(fn); } catch (e) {}
