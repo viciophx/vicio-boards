@@ -23,7 +23,10 @@
    .soundF for FOH. FOH's "kitchen is late" alarm stays the urgent two-tone so it never sounds like a normal order.
    Tighter for the iPad (Dec 5 2026, Eric: "uses way too much space"): one toolbar row (wait, pause, sound pull-down, test)
    instead of three stacked boxes; the kitchen cards are smaller with add-ons on one line; empty sections are one line;
-   earlier orders are a row of small tags. */
+   earlier orders are a row of small tags.
+   Close button (Dec 5 2026, Eric: "when I click test sound in boh board it doesn't go away"): the sound bar at the top and the
+   Test message on the Online orders screen each have a Close button. Closed, the bar stays away until Test sound is tapped again
+   or the board reloads. */
 (function () {
   if (window.__vicioOrders) return;
   window.__vicioOrders = true;
@@ -69,7 +72,7 @@
   }
 
   /* ---------- sound ---------- */
-  var snd = null, unlocked = false, tested = '';
+  var snd = null, unlocked = false, tested = '', barClosed = false;
   /* The alerts, built as WAV files in memory. Each style is a list of strikes: [start s, freq Hz, length s, voice]. */
   var STYLES = [
     ['bell', 'Kitchen bell', 'Campana de cocina'], ['door', 'Doorbell', 'Timbre'], ['marimba', 'Marimba', 'Marimba'],
@@ -159,12 +162,13 @@
   }
   /* The Test sound button: plays the real alert from a tap, so it also turns the sound on. */
   function testSound(style) {
+    barClosed = false;
     webCtx();
     var a = audioEl(), kind = KITCHEN ? 'new' : 'foh';
     try {
       a.src = wavUrl(style || styleFor(kind)); a.currentTime = 0;
       var pr = a.play();
-      var ok = function () { unlocked = true; soundOn = true; tested = t('Playing now. Heard nothing? Turn the volume up with the side buttons, and check the iPad is not on mute (swipe down from the top right corner).', 'Sonando. ¿No se oye? Sube el volumen con los botones del lado y revisa que el iPad no esté en silencio (desliza hacia abajo desde la esquina superior derecha).'); draw(); banner(); };
+      var ok = function () { unlocked = true; soundOn = true; tested = t('Playing now. Can’t hear it? Turn the volume up and check the iPad isn’t on mute.', 'Sonando. ¿No se oye? Sube el volumen y revisa que el iPad no esté en silencio.'); draw(); banner(); };
       var bad = function () { unlocked = false; tested = t('The iPad blocked the sound. Tap Test sound once more.', 'El iPad bloqueó el sonido. Toca Probar sonido otra vez.'); webBeep(kind); draw(); banner(); };
       if (pr && pr.then) pr.then(ok, bad); else ok();
     } catch (e) { webBeep(kind); }
@@ -177,12 +181,15 @@
   function banner() {
     var b = document.getElementById('vo-sbar');
     var show = KITCHEN && !unlocked;
-    if (!show && !tested) { if (b) b.remove(); document.body.classList.remove('vo-sbar-on'); return; }
+    if ((!show && !tested) || barClosed) { if (b) b.remove(); document.body.classList.remove('vo-sbar-on'); document.body.style.paddingTop = ''; return; }
     if (!b) { b = document.createElement('div'); b.id = 'vo-sbar'; b.setAttribute('role', 'status'); document.body.appendChild(b); }
     b.className = unlocked ? 'ok' : '';
     b.innerHTML = '<span>' + (unlocked ? (tested || t('Order sound is on.', 'El sonido de pedidos está activado.')) : t('Order sound is OFF. Tap anywhere to turn it on.', 'El sonido de pedidos está APAGADO. Toca la pantalla para activarlo.')) + '</span>' +
-      '<button type="button" data-vo-test>' + t('Test sound', 'Probar sonido') + '</button>';
+      '<button type="button" data-vo-test>' + t('Test sound', 'Probar sonido') + '</button>' +
+      '<button type="button" class="vo-sbx" data-vo-sbx aria-label="' + t('Close', 'Cerrar') + '">× ' + t('Close', 'Cerrar') + '</button>';
     document.body.classList.toggle('vo-sbar-on', true);
+    /* push the board down by the bar's real height, which grows when the message wraps on a narrow screen */
+    document.body.style.paddingTop = b.offsetHeight + 'px';
   }
   /* Any tap anywhere turns the sound on, after every reload. */
   document.addEventListener('pointerdown', function (e) { if (!unlocked && !(e.target.closest && e.target.closest('[data-vo-test]'))) unlock(false); }, true);
@@ -240,7 +247,7 @@
     '#vo .vo-mute{color:var(--muted,#A1A1AA);font-size:14px;margin:0}#vo .vo-empty{color:var(--muted,#A1A1AA);border:1px dashed var(--line,#2E2E34);border-radius:12px;padding:14px;text-align:center}' +
     '#vo .vo-set{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;background:var(--surface,#1B1B1F);border:1px solid var(--line,#2E2E34);border-radius:14px;padding:12px 14px}' +
     '#vo .vo-set b{font:700 26px var(--f-mono,ui-monospace,monospace)}#vo input.vo-in{font:500 16px var(--f-body,system-ui);background:var(--bg,#111);color:var(--ink,#EDEDF0);border:1px solid var(--line,#2E2E34);border-radius:9px;padding:9px 11px;min-height:46px;flex:1 1 200px}' +
-    '#vo-sbar{position:fixed;left:0;right:0;top:0;z-index:2147482999;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px;background:var(--cherry,#C4161C);color:#fff;font:700 16px var(--f-body,system-ui);text-align:center;animation:vo-sb 1.4s ease-in-out infinite}#vo-sbar.ok{background:#166534;animation:none}#vo-sbar.ok button{background:#22C55E;color:#04230F}#vo-sbar button{appearance:none;border:2px solid #fff;background:#16A34A;color:#fff;border-radius:999px;padding:8px 16px;min-height:44px;font:700 15px var(--f-body,system-ui);cursor:pointer}@keyframes vo-sb{50%{filter:brightness(1.25)}}@media (prefers-reduced-motion:reduce){#vo-sbar{animation:none}}body.vo-sbar-on{padding-top:60px}' +
+    '#vo-sbar{position:fixed;left:0;right:0;top:0;z-index:2147482999;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px;background:var(--cherry,#C4161C);color:#fff;font:700 16px var(--f-body,system-ui);text-align:center;animation:vo-sb 1.4s ease-in-out infinite}#vo-sbar.ok{background:#166534;animation:none}#vo-sbar.ok button{background:#22C55E;color:#04230F}#vo-sbar button{appearance:none;border:2px solid #fff;background:#16A34A;color:#fff;border-radius:999px;padding:8px 16px;min-height:44px;font:700 15px var(--f-body,system-ui);cursor:pointer}@keyframes vo-sb{50%{filter:brightness(1.25)}}@media (prefers-reduced-motion:reduce){#vo-sbar{animation:none}}body.vo-sbar-on{padding-top:60px}#vo-sbar button.vo-sbx{background:transparent;border-color:rgba(255,255,255,.7)}#vo .vo-tested{display:flex;align-items:center;gap:10px;flex-wrap:wrap}#vo .vo-tested .vo-b{min-height:36px;padding:4px 12px;font-size:13px}' +
     '#vo select.vo-sel{appearance:auto;font:700 15px var(--f-body,system-ui);background:var(--surface,#1B1B1F);color:var(--ink,#EDEDF0);border:1px solid var(--line,#2E2E34);border-radius:999px;padding:0 12px;min-height:44px;max-width:178px;cursor:pointer}' +
     '#vo .vo-top{gap:4px 8px;padding:6px 0}#vo .vo-top h2{font-size:18px;white-space:nowrap}#vo .vo-top .vo-row{gap:5px;flex-wrap:nowrap}@media (max-width:700px){#vo .vo-top .vo-row{flex-wrap:wrap}}#vo .vo-top .vo-b{min-height:44px;padding:6px 14px}#vo .vo-on{white-space:nowrap}#vo .vo-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}#vo .vo-on:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--good,#4CC38A);margin-right:5px}' +
     '#vo .vo-wait{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line,#2E2E34);border-radius:999px;padding:0 2px;background:var(--surface,#1B1B1F)}#vo .vo-wait .vo-b{border:0;background:none;min-width:44px;padding:0;font-size:22px}#vo .vo-wait b{font:700 18px var(--f-mono,ui-monospace,monospace);white-space:nowrap}#vo .vo-wait small{font:700 11px var(--f-mono,ui-monospace,monospace);letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#A1A1AA)}' +
@@ -396,7 +403,7 @@
         '<h3>' + t('Accepted, awaiting payment', 'Aceptados, falta pagar') + ' (' + live.length + ')</h3>' + (live.length ? '<div class="vo-cards">' + live.map(fohCard).join('') + '</div>' : '<p class="vo-empty">' + t('Nothing to confirm.', 'Nada que confirmar.') + '</p>') +
         (past.length ? '<h3>' + t('Closed tonight', 'Cerrados esta noche') + '</h3><div class="vo-cards">' + past.map(function (o) { return '<div class="vo-c"><div class="vo-h"><div><b>#' + h(o.code) + ' · ' + h(o.name) + '</b><div class="vo-st">' + h(stName(o)) + ' · $' + h(o.total) + '</div></div></div></div>'; }).join('') + '</div>' : '');
     }
-    p.innerHTML = '<div class="vo-w">' + top + (tested ? '<p class="vo-mute" role="status">' + h(tested) + '</p>' : '') + body + '</div>';
+    p.innerHTML = '<div class="vo-w">' + top + (tested ? '<p class="vo-mute vo-tested" role="status">' + h(tested) + ' <button type="button" class="vo-b" data-vo-sbx>× ' + t('Close', 'Cerrar') + '</button></p>' : '') + body + '</div>';
     Object.keys(inputs).forEach(function (k) { var i = document.getElementById(k); if (i) i.value = inputs[k]; });
     p.scrollTop = y;
   }
@@ -409,6 +416,7 @@
   }
 
   document.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('[data-vo-sbx]')) { e.preventDefault(); barClosed = true; tested = ''; clearTimeout(testSound.tm); banner(); draw(); return; }
     if (e.target.closest && e.target.closest('[data-vo-test]')) { e.preventDefault(); testSound(); return; }
     if (e.target.closest('#vo-fab')) { if (!unlocked) unlock(false); setOpen(true); return; }
     var b = e.target.closest('#vo [data-vo]'); if (!b) return;
