@@ -50,34 +50,23 @@
       'html body #head .lede{display:none!important}html body #head>*{margin-top:0!important;margin-bottom:0!important}' +
       'html body #head #x-subnav{flex:1 1 100%;margin-top:6px!important}' +
     '}' : '');
-  /* Kitchen in Service mode (Eric, Dec 5 2026: "all the navigation to be on the left icon based when in service mode"):
-     the menu bar becomes a left icon column, the Open / Prep / Service / Dough / Logs pills move into it under the menu, and
-     the big page title is hidden. In every other mode the pills sit in the top menu bar, to the right of Search.
+  /* Kitchen navigation (Eric, Dec 5 2026): in every mode, Service included, the page pills (Open / Prep / Service / Dough /
+     Logs, or Recipes / Training / FAQ) sit in the top menu bar right after Search, as small icons with the word under them,
+     and ES / EN is at the far end. ("open, prep navigation needs to be up top next to search"; this replaced a left icon
+     column in Service mode the same afternoon.) In Service the big page title is hidden.
      "Ice Machine can be removed from service section on back of house": the ice machine card
      and the ice machine line in Close the night are left off the kitchen's Service page. */
   if (B === 'kitchen') CSS +=
     '@media (min-width:641px){' +
-      'body.mode-svc .app{grid-template-columns:92px minmax(0,1fr)!important}' +
-      'body.mode-svc #rail{position:sticky!important;top:0!important;height:100vh!important;flex-direction:column!important;align-items:stretch!important;flex-wrap:nowrap!important;gap:8px!important;padding:12px 6px!important;border-bottom:0!important;border-right:1px solid var(--line,#E4E4E7)!important;overflow-y:auto!important;overflow-x:hidden!important;z-index:5}' +
-      'body.mode-svc #rail .brand{padding:0!important;text-align:center}body.mode-svc #rail .brand svg{height:20px!important;margin:0 auto}' +
-      'body.mode-svc #tabs{flex-direction:column!important;flex:none!important;gap:4px!important;align-items:stretch!important}' +
-      'body.mode-svc #tabs .x-gbtn,body.mode-svc #tabs .x-sbtn{flex-direction:column!important;justify-content:center!important;gap:3px!important;min-height:58px!important;padding:6px 2px!important;font-size:10.5px!important;letter-spacing:.03em;width:100%;text-align:center}' +
-      'body.mode-svc #tabs .x-gbtn .x-ic,body.mode-svc #tabs .x-sbtn .x-ic,body.mode-svc #tabs .x-sbtn svg{width:24px!important;height:24px!important}' +
-      'body.mode-svc #tabs .lang{margin-top:6px}' +
-      'body.mode-svc #rail #x-subnav{display:flex!important;flex-direction:column!important;width:100%!important;max-width:none!important;margin:4px 0 0!important;padding:8px 0 0!important;gap:4px!important;border:0!important;border-top:1px solid var(--line,#E4E4E7)!important;border-radius:0!important;background:none!important;overflow:visible!important}' +
-      'body.mode-svc #rail #x-subnav button{flex:none!important;flex-direction:column!important;gap:3px!important;min-height:54px!important;padding:6px 2px!important;font-size:10.5px!important;width:100%;border-radius:10px!important;justify-content:center}' +
-      'body.mode-svc #rail #x-subnav .x-ic{width:22px!important;height:22px!important}body.mode-svc #rail #x-subnav small{display:none}' +
+      /* Service: the big page title is hidden (the Service button is lit in the bar) */
       'body.mode-svc #head h1{display:none!important}body.mode-svc main{padding-top:10px!important}' +
-      /* every other mode: the page pills sit in the top menu bar, to the right of Search (Eric, Dec 5 2026) */
-      'body:not(.mode-svc) #rail{flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none}body:not(.mode-svc) #rail::-webkit-scrollbar{display:none}' +
-      'body:not(.mode-svc) #rail #x-subnav{flex:0 0 auto!important;margin:0!important;padding:3px!important;gap:2px!important;border-radius:12px!important;width:auto!important;max-width:none!important;overflow:visible!important}' +
-      'body:not(.mode-svc) #rail #x-subnav button{min-height:40px!important;padding:0 10px!important;font-size:13.5px!important}' +
-      'body:not(.mode-svc) #rail #tabs{flex:0 0 auto!important;flex-wrap:nowrap!important}body:not(.mode-svc) #rail .lang{margin-left:auto}' +
-    '}' +
-    '@media (min-width:641px){' +
-      'body:not(.mode-svc) #rail #tabs .x-gbtn,body:not(.mode-svc) #rail #tabs .x-sbtn,body:not(.mode-svc) #rail #x-subnav button{flex-direction:column!important;gap:2px!important;font-size:10.5px!important;padding:4px 7px!important;min-height:48px!important}' +
-      'body:not(.mode-svc) #rail #tabs .x-gbtn .x-ic,body:not(.mode-svc) #rail #tabs .x-sbtn svg,body:not(.mode-svc) #rail #x-subnav .x-ic{width:20px!important;height:20px!important}' +
-      'body:not(.mode-svc) #rail #x-subnav small{display:none}body:not(.mode-svc) #rail{gap:6px!important}body:not(.mode-svc) #rail #tabs{gap:2px!important}body:not(.mode-svc) #rail .lang{flex:none}' +
+      /* every mode: the page pills sit in the top menu bar, to the right of Search (Eric, Dec 5 2026) */
+      '#rail{flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none}#rail::-webkit-scrollbar{display:none}' +
+      '#rail #x-subnav{flex:0 0 auto!important;margin:0!important;padding:3px!important;gap:2px!important;border-radius:12px!important;width:auto!important;max-width:none!important;overflow:visible!important}' +
+      '#rail #tabs{flex:0 0 auto!important;flex-wrap:nowrap!important;gap:2px!important}#rail{gap:6px!important}' +
+      '#rail #tabs .x-gbtn,#rail #tabs .x-sbtn,#rail #x-subnav button{flex-direction:column!important;gap:2px!important;font-size:10.5px!important;padding:4px 7px!important;min-height:48px!important}' +
+      '#rail #tabs .x-gbtn .x-ic,#rail #tabs .x-sbtn svg,#rail #x-subnav .x-ic{width:20px!important;height:20px!important}' +
+      '#rail #x-subnav small{display:none}#rail .lang{flex:none;margin-left:auto}' +
       'html body #rail>.lang{appearance:none;border:1px solid var(--line,#E4E4E7);background:var(--surface,#fff);color:var(--ink,#111);border-radius:10px;padding:8px 12px;font:700 13px var(--f-mono,ui-monospace,monospace);min-height:40px;cursor:pointer}' +
     '}';
   function svcRail() {
