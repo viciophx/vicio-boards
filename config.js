@@ -45,3 +45,7 @@ try { var ph = document.createElement('script'); ph.src = 'phone.js?v=' + Date.n
 try { var jb = document.createElement('script'); jb.src = 'job.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(jb); } catch (e) {}
 /* Drink specs set by the Beverage Director on Colette's Board (specs.js, Dec 1 2026). FOH only. */
 try { var sp = document.createElement('script'); sp.src = 'specs.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(sp); } catch (e) {}
+/* From the old program board (refs.js, Dec 5 2026): health inspection walk-through on the kitchen FAQ, Toast comps on FOH Training. */
+try { var rf = document.createElement('script'); rf.src = 'refs.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(rf); } catch (e) {}
+/* Expo and Reservations tightened for the iPad (tight.js, Dec 5 2026). FOH only. */
+try { var tg = document.createElement('script'); tg.src = 'tight.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(tg); } catch (e) {}
