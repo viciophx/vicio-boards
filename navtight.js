@@ -67,6 +67,7 @@
       '#rail #tabs .x-gbtn,#rail #tabs .x-sbtn,#rail #x-subnav button{flex-direction:column!important;gap:2px!important;font-size:10.5px!important;padding:4px 7px!important;min-height:48px!important}' +
       '#rail #tabs .x-gbtn .x-ic,#rail #tabs .x-sbtn svg,#rail #x-subnav .x-ic{width:20px!important;height:20px!important}' +
       '#rail #x-subnav small{display:none}#rail .lang{flex:none;margin-left:auto}' +
+      '#rail #x-anav{display:flex;flex:0 0 auto;gap:2px;padding:3px;border:1px solid var(--line,#E4E4E7);border-radius:12px}#rail #x-anav button{appearance:none;border:0;background:none;color:var(--muted,#71717A);display:inline-flex;flex-direction:column;align-items:center;gap:2px;font:700 10.5px system-ui,-apple-system,sans-serif;padding:4px 7px;min-height:48px;border-radius:10px;cursor:pointer;justify-content:center}#rail #x-anav .x-ic{width:20px!important;height:20px!important}#rail #x-anav small{display:none}' +
       'html body #rail>.lang{appearance:none;border:1px solid var(--line,#E4E4E7);background:var(--surface,#fff);color:var(--ink,#111);border-radius:10px;padding:8px 12px;font:700 13px var(--f-body,system-ui);min-height:40px;cursor:pointer;white-space:nowrap}' +
     '}';
   function svcRail() {
@@ -87,15 +88,34 @@
       }
     } catch (e) {}
   }
+  /* Always-on menu (Eric, Dec 5 2026: "should we just have an always on menu up top for boh? when I click recipes the menu
+     disappears"): Open / Prep / Service / Dough / Logs stay in the top bar on every page. On Recipes, Counts and the rest they
+     sit right after Search, and that page's own buttons (Recipes / Training / FAQ...) follow them. */
+  var tonightHTML = '';
+  function alwaysNav() {
+    try {
+      if (B !== 'kitchen' || window.innerWidth < 641 || document.body.classList.contains('x-phone')) return;
+      var rail = document.getElementById('rail'), tabs = document.getElementById('tabs'), sn = document.getElementById('x-subnav'), an = document.getElementById('x-anav');
+      if (!rail || !tabs) return;
+      var onTonight = !!(sn && sn.querySelector('[data-xmode]'));
+      if (onTonight) { tonightHTML = sn.innerHTML.replace(/ aria-current="page"/g, ''); if (an) an.remove(); return; }
+      if (!tonightHTML) tonightHTML = (typeof MODES !== 'undefined' ? MODES : []).map(function (m) { return '<button type="button" data-act="mode" data-v="' + m[0] + '" data-xmode="1"><span>' + m[1] + '</span></button>'; }).join('') + '<button type="button" data-tab="logs"><span>Logs</span></button>';
+      if (!an) { an = document.createElement('nav'); an.id = 'x-anav'; an.setAttribute('aria-label', 'Tonight'); }
+      if (an.innerHTML !== tonightHTML) an.innerHTML = tonightHTML;
+      var after = tabs;
+      if (an.parentNode !== rail || an.previousSibling !== after) rail.insertBefore(an, after.nextSibling);
+      if (sn && sn.parentNode === rail && an.nextSibling !== sn) rail.insertBefore(sn, an.nextSibling);
+    } catch (e) {}
+  }
   (function wrap() {
     if (B !== 'kitchen') return;
     if (typeof render !== 'function') return setTimeout(wrap, 200);
     if (render.__xsvc) return;
     var r0 = render;
-    render = function () { var x = r0.apply(this, arguments); svcRail(); return x; };
+    render = function () { var x = r0.apply(this, arguments); svcRail(); alwaysNav(); return x; };
     render.__xsvc = true;
     window.addEventListener('resize', svcRail);
-    setInterval(svcRail, 1000);
+    setInterval(function () { svcRail(); alwaysNav(); }, 1000);
     render();
   })();
   /* The language button says the language it switches to, in full: "Español" on an English board, "English" on a Spanish
