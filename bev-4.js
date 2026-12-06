@@ -11,3 +11,5 @@ new MutationObserver(sync).observe(document.getElementById('app'),{childList:tru
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-xscopy]');if(!b)return;var s=b.parentNode.querySelector('.xs-link');function shown(ok){b.textContent=ok?'Copied':'Copy it from here';s.hidden=false;s.textContent=LINK;setTimeout(function(){b.textContent='Copy link for staff'},2500)}
 try{navigator.clipboard.writeText(LINK).then(function(){shown(true)},function(){shown(false)})}catch(x){shown(false)}});
 }();
+/* Everything else from Colette's Bev Director tab, editable (bevplus.js, Dec 6 2026). */
+!function(){var s=document.createElement('script');s.src='bevplus.js?v='+Date.now();document.head.appendChild(s)}();
