@@ -57,3 +57,9 @@ try { var od = document.createElement('script'); od.src = 'ondeck.js?v=' + Date.
 try { var fn = document.createElement('script'); fn.src = 'fohnav.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(fn); } catch (e) {}
 /* Bar menu clean-up: Chipotle tequila, Vegas Bomb and Guava Goddess batches off the bar count, Vegas Bomb gone (menuclean.js, Dec 5 2026). FOH only. */
 try { var mc = document.createElement('script'); mc.src = 'menuclean.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(mc); } catch (e) {}
+/* Drinks added, renamed or taken off the menu on the Bev Director's page (menuchange.js, Dec 6 2026). FOH only. */
+try { var mg = document.createElement('script'); mg.src = 'menuchange.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(mg); } catch (e) {}
+/* House batch recipes on the Drinks page, from the shared sheet (batches.js, Dec 6 2026). FOH only. */
+try { var hb = document.createElement('script'); hb.src = 'batches.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(hb); } catch (e) {}
+/* Bar count tabs by where the bottles are: Top shelf, Lower shelf, Speed well, Beer cooler (bartabs.js, Dec 6 2026). FOH only. */
+try { var bt = document.createElement('script'); bt.src = 'bartabs.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(bt); } catch (e) {}
