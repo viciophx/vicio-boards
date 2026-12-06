@@ -38,19 +38,22 @@
       keep[0].parentNode.insertBefore(h, keep[0]);
     }
   }
-  /* Beers we carry (Eric, Dec 6 2026, from the printed drink menu plus Modelo Especial). Par 32 cans each. */
-  var BEERS = [['Top row', [['b_michelob', 'Michelob Ultra'], ['b_dosequis', 'Dos Equis Lager']]],
-    ['Middle row', [['b_modelo', 'Modelo Especial'], ['b_churchmusic', 'Church Music IPA'], ['b_millerhl', 'Miller High Life'], ['b_millerpony', 'Miller High Life Pony']]],
-    ['Bottom row', [['b_sonoraclara', 'Sonora Clara'], ['b_sonoranegra', 'Sonora Negra']]]];
-  var beersDone = false;
+  /* The beer cooler count lists the Beers group of the shared bottle list (config/barlist), so the Beverage Director adds and
+     removes beers in one place, on his page. Par 32 each. That group is not counted a second time in the bar count. */
+  var beerWatch = false, beerSig = '';
   function beers() {
-    if (beersDone || typeof COUNTFORMS === 'undefined') return; beersDone = true;
-    var f = COUNTFORMS.find(function (x) { return x.id === 'inv_beer'; }); if (!f) return;
-    f.groups = BEERS.map(function (g) { return [g[0], g[1].map(function (b) { return [b[0], b[1], 'pieces', '', 32]; })]; });
-    f.desc = 'Count every beer in the cooler, row by row, in individual pieces. Top row first, then middle, then bottom. Par is 32 for every beer.';
-    try { render(); } catch (e) {}
+    if (beerWatch || typeof watchDoc !== 'function' || typeof COUNTFORMS === 'undefined') return; beerWatch = true;
+    try { watchDoc('config/barlist', function (d) {
+      var g = d && Array.isArray(d.groups) ? d.groups.find(function (x) { return /beer/i.test(x.name); }) : null; if (!g) return;
+      var f = COUNTFORMS.find(function (x) { return x.id === 'inv_beer'; }); if (!f) return;
+      var sig = JSON.stringify(g.items); if (sig === beerSig) return; beerSig = sig;
+      f.groups = [['Beer cooler', g.items.map(function (b) { return [b.id, b.name, 'pieces', '', 32]; })]];
+      f.desc = 'Count every beer in the cooler in individual pieces. Par is 32 for every beer.';
+      setTimeout(function () { try { render(); } catch (e) {} }, 0);
+    }); } catch (e) {}
   }
-  function apply() { beers(); if (ONLY) isolate(); else fold(); }
+  function hideBarBeers() { document.querySelectorAll('[data-fold="sec_bar"] details.fold[data-fold="inv_beers"],[data-fold="sec_bar"] details.fold[data-fold="inv_beer"]').forEach(function (d) { if (!d.hidden) d.hidden = true; }); }
+  function apply() { beers(); if (ONLY) { isolate(); hideBarBeers(); } else fold(); }
   var st = document.createElement('style');
   st.textContent = '.x-barmoved{padding:12px 0;display:grid;gap:10px;justify-items:start}.x-barmoved p{margin:0}.x-barmoved .btn{display:inline-flex;align-items:center;min-height:48px;padding:0 18px;border-radius:12px;background:var(--cherry,#8B1E1E);color:#fff;font-weight:700;text-decoration:none}' +
     '.x-keep{grid-column:1/-1!important;width:auto!important;max-width:none!important;min-width:0}.x-only{grid-column:1/-1;display:grid;gap:2px;padding:14px 4px 6px}.x-only b{font-size:20px}.x-only span{opacity:.75;font-size:14px}';
