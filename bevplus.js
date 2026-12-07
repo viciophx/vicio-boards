@@ -170,4 +170,7 @@
     '.xp-task{display:grid;grid-template-columns:1fr 40px;gap:6px;padding:10px 0;border-top:1px solid var(--line)}.xp-task select,.xp-task input[data-xthrs]{grid-column:1/-1}.xp-tl{display:flex;gap:10px;align-items:center;font-weight:600}.xp-tl input{width:22px;height:22px;flex:none}.xp-tl small{display:block;font-weight:400;color:var(--muted);font-size:12.5px}.xp-task.done .xp-tl span{text-decoration:line-through;color:var(--muted)}.xp-task.skip{opacity:.55}';
   document.head.appendChild(st);
   draw();
+  /* Later additions live in bevextra.js and use these helpers. */
+  window.__bevplusApi = { get: get, save: save, armed: armed, esc: esc, who: who, toast: toast, draw: draw, num: num };
+  var x = document.createElement('script'); x.src = 'bevextra.js?v=' + Date.now(); document.head.appendChild(x);
 }();
