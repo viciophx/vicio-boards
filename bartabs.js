@@ -54,14 +54,80 @@
   }
   function hideBarBeers() { document.querySelectorAll('[data-fold="sec_bar"] details.fold[data-fold="inv_beers"],[data-fold="sec_bar"] details.fold[data-fold="inv_beer"]').forEach(function (d) { if (!d.hidden) d.hidden = true; }); }
   function apply() { beers(); if (ONLY) { isolate(); hideBarBeers(); } else fold(); }
+  /* Count now, save at the end (Dec 8 2026, Eric: "I don't want to reload the page every time we click on something. Just
+     save my entry and have a submit or save button at the very bottom."). Each bottle entry stays on this device (it
+     survives a reload) and nothing goes to the sheet until Save or Submit at the bottom. Submit sends every entry, then
+     locks the count as before. */
+  var MEM = {};
+  function dkey(path) { return 'vicio_bardraft:' + path; }
+  function getDraft(path) { try { var v = localStorage.getItem(dkey(path)); if (v) return JSON.parse(v); } catch (e) {} return MEM[path] || null; }
+  function putDraft(path, d) { MEM[path] = d; try { if (d) localStorage.setItem(dkey(path), JSON.stringify(d)); else localStorage.removeItem(dkey(path)); } catch (e) {} }
+  function draftN(path) { var d = getDraft(path); return d && d.c ? Object.keys(d.c).length : 0; }
+  var saving = false;
+  function flush(path) {
+    var d = getDraft(path); if (!d || !d.c || !Object.keys(d.c).length) return false;
+    var p = { c: d.c, at: Date.now() }; if (d.who) p.who = d.who;
+    saving = true; try { save(path, p); } finally { saving = false; }
+    putDraft(path, null); return true;
+  }
+  function wrapSave() {
+    if (typeof save !== 'function' || save.__vdraft) return !!(save && save.__vdraft);
+    var orig = save;
+    var w = function (path, patch) {
+      if (!saving && typeof path === 'string' && /^barinv\//.test(path) && patch) {
+        if (patch.c && patch.done === undefined) {
+          var d = getDraft(path) || { c: {} }; Object.keys(patch.c).forEach(function (k) { d.c[k] = patch.c[k]; });
+          if (patch.who) d.who = patch.who; d.at = Date.now(); putDraft(path, d); drawBar(); return;
+        }
+        if (patch.done) { saving = true; try { var d2 = getDraft(path); if (d2 && d2.c && Object.keys(d2.c).length) { var p2 = { c: d2.c, at: Date.now() }; if (d2.who) p2.who = d2.who; orig(path, p2); } putDraft(path, null); } finally { saving = false; } }
+      }
+      return orig.apply(this, arguments);
+    };
+    w.__vdraft = true; save = w; return true;
+  }
+  function mergeDraft() {
+    if (typeof ui === 'undefined' || !ui.week || typeof S === 'undefined') return;
+    var d = getDraft('barinv/' + ui.week); if (!d || !d.c) return;
+    var c = Object.assign({}, (S.inv || {}).c), ch = false;
+    Object.keys(d.c).forEach(function (k) { if (c[k] !== d.c[k]) { c[k] = d.c[k]; ch = true; } });
+    if (ch) S.inv = Object.assign({}, S.inv, { c: c });
+  }
+  var bar = null;
+  function drawBar() {
+    if (typeof ui === 'undefined' || !ui.week) return;
+    var sec = document.querySelector('[data-fold="sec_bar"]'), n = draftN('barinv/' + ui.week);
+    var show = !!(n && sec && sec.offsetParent && sec.querySelector('details.fold[data-fold^="inv_"]:not([hidden])'));
+    if (!bar) { bar = document.createElement('div'); bar.className = 'x-dbar'; document.body.appendChild(bar); }
+    if (!show) { if (!bar.hidden) bar.hidden = true; return; }
+    var h = '<span><b>' + n + ' entr' + (n === 1 ? 'y' : 'ies') + '</b> kept on this device, not saved yet.</span><button type="button" class="btn" data-xdsave>Save</button><button type="button" class="btn primary" data-xdgo>Submit at the bottom ↓</button>';
+    if (bar._h !== h) { bar._h = h; bar.innerHTML = h; } bar.hidden = false;
+  }
+  function addBottom() {
+    var sec = document.querySelector('[data-fold="sec_bar"]'); if (!sec || typeof ui === 'undefined') return;
+    var sub = sec.querySelector('.x-sub'), n = draftN('barinv/' + ui.week), el = sec.querySelector('.x-dsave');
+    var html = n ? '<b>' + n + ' entr' + (n === 1 ? 'y is' : 'ies are') + ' not saved yet.</b> Save keeps them on the sheet so you or someone else can finish later. Submit saves them and locks the count.<div class="x-subrow" style="margin-top:8px"><button type="button" class="btn" data-xdsave>Save my entries</button></div>' : '';
+    if (!html) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.className = 'x-dsave'; if (sub) sub.parentNode.insertBefore(el, sub); else sec.appendChild(el); }
+    if (el._h !== html) { el._h = html; el.innerHTML = html; }
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-xdsave],[data-xdgo]'); if (!b) return; e.preventDefault(); e.stopPropagation();
+    if (b.hasAttribute('data-xdgo')) { var t = document.querySelector('[data-fold="sec_bar"] .x-dsave') || document.querySelector('[data-fold="sec_bar"] .x-sub'); if (t) t.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+    if (flush('barinv/' + ui.week)) { try { render(); } catch (x) {} }
+    drawBar();
+  }, true);
+  window.addEventListener('beforeunload', function (e) { try { if (typeof ui !== 'undefined' && draftN('barinv/' + ui.week)) { e.preventDefault(); e.returnValue = ''; } } catch (x) {} });
+
   var st = document.createElement('style');
   st.textContent = '.x-barmoved{padding:12px 0;display:grid;gap:10px;justify-items:start}.x-barmoved p{margin:0}.x-barmoved .btn{display:inline-flex;align-items:center;min-height:48px;padding:0 18px;border-radius:12px;background:var(--cherry,#8B1E1E);color:#fff;font-weight:700;text-decoration:none}' +
+    '.x-dbar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:900;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 14px;border-radius:14px;background:#2A1D08;border:1px solid #F5A524;color:#FDE7C2;box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:15px}.x-dbar span{flex:1 1 200px}.x-dbar .btn{min-height:44px}.x-dsave{margin:14px 0 4px;padding:14px 16px;border-radius:14px;border:2px solid #F5A524;background:var(--bg,#000)}.x-dsave b{font-size:16px}' +
     '.x-keep{grid-column:1/-1!important;width:auto!important;max-width:none!important;min-width:0}.x-only{grid-column:1/-1;display:grid;gap:2px;padding:14px 4px 6px}.x-only b{font-size:20px}.x-only span{opacity:.75;font-size:14px}';
   document.head.appendChild(st);
   (function start() {
     if (typeof render !== 'function' || !document.getElementById('view')) return setTimeout(start, 300);
-    var r0 = render; render = function () { var out = r0.apply(this, arguments); try { apply(); } catch (e) {} return out; };
-    setInterval(function () { try { apply(); } catch (e) {} }, 1000);
+    wrapSave();
+    var r0 = render; render = function () { try { wrapSave(); mergeDraft(); } catch (e) {} var out = r0.apply(this, arguments); try { apply(); addBottom(); drawBar(); } catch (e) {} return out; };
+    setInterval(function () { try { wrapSave(); apply(); addBottom(); drawBar(); } catch (e) {} }, 1000);
     apply();
   })();
 })();
