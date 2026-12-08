@@ -73,7 +73,19 @@
     if (!beers.tick) beers.tick = setInterval(function () { var p = ((typeof S !== 'undefined' && S.barcfg) || {}).par; if (p && beerSig && beerSig.indexOf(JSON.stringify(p)) < 0) { beerWatch = false; beerSig = ''; beers(); } }, 6000);
   }
   function hideBarBeers() { document.querySelectorAll('[data-fold="sec_bar"] details.fold[data-fold="inv_beers"],[data-fold="sec_bar"] details.fold[data-fold="inv_beer"],[data-fold="sec_bar"] details.fold[data-fold^="inv_cooler"]').forEach(function (d) { if (!d.hidden) d.hidden = true; }); }
-  function apply() { beers(); foldPhase(); if (ONLY) { isolate(); hideBarBeers(); } else fold(); }
+  /* Cooler count on a phone (Dec 8 2026, Eric: "I don't want to scroll side to side to fill out the count ... move last week
+     to the right of the count"): columns are Item, Count, Par, Restock, then Last week; the Unit column (always pieces)
+     comes off. */
+  function coolerCols() {
+    var sec = document.querySelector('[data-fold="sec_inv_beer"]'); if (!sec) return;
+    [].slice.call(sec.querySelectorAll('table')).forEach(function (t) {
+      if (t.dataset.xcc) return; t.dataset.xcc = '1'; t.classList.add('x-cool');
+      [].slice.call(t.rows).forEach(function (r) { var c = [].slice.call(r.cells);
+        var ord = c.length === 6 ? [0, 5, 3, 4, 2] : c.length === 4 ? [0, 3, 2] : null; if (!ord) return;
+        var keep = ord.map(function (i) { return c[i]; }); c.forEach(function (x) { x.remove(); }); keep.forEach(function (x) { r.appendChild(x); }); });
+    });
+  }
+  function apply() { beers(); foldPhase(); coolerCols(); if (ONLY) { isolate(); hideBarBeers(); } else fold(); }
   /* Count now, save at the end (Dec 8 2026, Eric: "I don't want to reload the page every time we click on something. Just
      save my entry and have a submit or save button at the very bottom."). Each bottle entry stays on this device (it
      survives a reload) and nothing goes to the sheet until Save or Submit at the bottom. Submit sends every entry, then
@@ -96,7 +108,13 @@
     var w = function (path, patch) {
       if (!saving && typeof path === 'string' && /^barinv\//.test(path) && patch) {
         if (patch.c && patch.done === undefined) {
-          var d = getDraft(path) || { c: {} }; Object.keys(patch.c).forEach(function (k) { d.c[k] = patch.c[k]; });
+          /* the beer cooler count keeps saving as you go (it has its own Submit); only bar bottles wait for Save */
+          var cool = {}, f = typeof COUNTFORMS !== 'undefined' && COUNTFORMS.find(function (x) { return x.id === 'inv_beer'; });
+          if (f) f.groups.forEach(function (g) { g[1].forEach(function (it) { cool[it[0]] = 1; }); });
+          var now = {}, later = {}; Object.keys(patch.c).forEach(function (k) { (cool[k] ? now : later)[k] = patch.c[k]; });
+          if (Object.keys(now).length) { var pn = Object.assign({}, patch, { c: now }); saving = true; try { orig(path, pn); } finally { saving = false; } }
+          if (!Object.keys(later).length) return;
+          var d = getDraft(path) || { c: {} }; Object.keys(later).forEach(function (k) { d.c[k] = later[k]; });
           if (patch.who) d.who = patch.who; d.at = Date.now(); putDraft(path, d); drawBar(); return;
         }
         if (patch.done) { saving = true; try { var d2 = getDraft(path); if (d2 && d2.c && Object.keys(d2.c).length) { var p2 = { c: d2.c, at: Date.now() }; if (d2.who) p2.who = d2.who; orig(path, p2); } putDraft(path, null); } finally { saving = false; } }
@@ -141,7 +159,8 @@
   var st = document.createElement('style');
   st.textContent = '.x-barmoved{padding:12px 0;display:grid;gap:10px;justify-items:start}.x-barmoved p{margin:0}.x-barmoved .btn{display:inline-flex;align-items:center;min-height:48px;padding:0 18px;border-radius:12px;background:var(--cherry,#8B1E1E);color:#fff;font-weight:700;text-decoration:none}' +
     '.x-dbar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:900;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 14px;border-radius:14px;background:#2A1D08;border:1px solid #F5A524;color:#FDE7C2;box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:15px}.x-dbar span{flex:1 1 200px}.x-dbar .btn{min-height:44px}.x-dsave{margin:14px 0 4px;padding:14px 16px;border-radius:14px;border:2px solid #F5A524;background:var(--bg,#000)}.x-dsave b{font-size:16px}' +
-    '.x-keep{grid-column:1/-1!important;width:auto!important;max-width:none!important;min-width:0}.x-only{grid-column:1/-1;display:grid;gap:2px;padding:14px 4px 6px}.x-only b{font-size:20px}.x-only span{opacity:.75;font-size:14px}.x-phase{margin-top:10px;border-top:1px solid var(--line,#2E2E34)}.x-phase>summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center}.x-phase>summary::-webkit-details-marker{display:none}.x-phase>summary p.grp{flex:1;margin:0}.x-phase>summary p.grp span:first-child::after{content:" \\25BE";opacity:.6}.x-phase:not([open])>summary p.grp span:first-child::after{content:" \\25B8"}';
+    '.x-keep{grid-column:1/-1!important;width:auto!important;max-width:none!important;min-width:0}.x-only{grid-column:1/-1;display:grid;gap:2px;padding:14px 4px 6px}.x-only b{font-size:20px}.x-only span{opacity:.75;font-size:14px}.x-phase{margin-top:10px;border-top:1px solid var(--line,#2E2E34)}.x-phase>summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center}.x-phase>summary::-webkit-details-marker{display:none}.x-phase>summary p.grp{flex:1;margin:0}.x-phase>summary p.grp span:first-child::after{content:" \\25BE";opacity:.6}.x-phase:not([open])>summary p.grp span:first-child::after{content:" \\25B8"}' +
+    '.x-cool{width:100%}.x-cool th,.x-cool td{padding-left:6px;padding-right:6px}.x-cool td:first-child{width:auto}.x-cool td:nth-child(2) input{width:76px;max-width:76px;min-height:44px;font-size:17px;text-align:center}.x-cool th:nth-child(n+3),.x-cool td:nth-child(n+3){white-space:nowrap}';
   document.head.appendChild(st);
   (function start() {
     if (typeof render !== 'function' || !document.getElementById('view')) return setTimeout(start, 300);
