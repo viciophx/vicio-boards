@@ -18,18 +18,22 @@
     return Math.max(0, Math.ceil(p - v - 1e-9));
   }
   function isNA(id) { return (typeof NABEV !== 'undefined' ? NABEV : []).some(function (g) { return g[1].some(function (n) { return slug(n) === id; }); }); }
+  function isRid(id) { return (typeof INVITEMS !== 'undefined' ? INVITEMS : []).some(function (i) { return i[0] === id && /get rid of|phasing out/i.test(i[2] || ''); }); }
   function isBatch(id) { return (typeof INVITEMS !== 'undefined' ? INVITEMS : []).some(function (i) { return i[0] === id && /\(batch\)/i.test(i[1]); }); }
   (function start() {
     if (typeof needCell !== 'function' || typeof orderLines !== 'function' || typeof render !== 'function') return setTimeout(start, 200);
     needCell = function (id, c) {
-      if (isBatch(id)) return '–';
+      if (isBatch(id) || isRid(id)) return '–';
       var nd = whole(id, c, !isNA(id)); return nd == null ? '–' : nd ? '<span class="pill warn">' + nd + '</span>' : '<span class="pill good">0</span>';
     };
     orderLines = function (c) {
       var out = [], beer = COUNTFORMS.find(function (f) { return f.id === 'inv_beer'; });
       if (beer) beer.groups.forEach(function (g) { g[1].forEach(function (it) { var p = it[4], v = c[it[0]] == null || c[it[0]] === '' ? null : +c[it[0]]; if (p != null && v != null && p - v > 0) out.push(['Beer cooler', it[1], Math.ceil(p - v - 1e-9), it[2]]); }); });
-      BARINV.forEach(function (g) { g[1].forEach(function (n) { var id = slug(n); if (/\(batch\)/i.test(n)) return; var nd = whole(id, c, true); if (nd) out.push([g[0], n, nd, 'bottles']); }); });
-      NABEV.forEach(function (g) { g[1].forEach(function (n) { var nd = whole(slug(n), c); if (nd) out.push([g[0], n, nd, 'units']); }); });
+      /* Dec 8 2026: the cooler groups (beers, mixers) are on the cooler count above, not again as bar bottles; bottles in
+         "Need to get rid of" are never reordered; an N/A item already on the cooler count is not listed twice. */
+      var seen = {}; if (beer) beer.groups.forEach(function (g) { g[1].forEach(function (it) { seen[it[0]] = 1; }); });
+      BARINV.forEach(function (g) { if (/beer|cooler|get rid of|phasing out/i.test(g[0])) return; g[1].forEach(function (n) { var id = slug(n); if (/\(batch\)/i.test(n) || seen[id]) return; var nd = whole(id, c, true); if (nd) { seen[id] = 1; out.push([g[0], n, nd, 'bottles']); } }); });
+      NABEV.forEach(function (g) { g[1].forEach(function (n) { var id = slug(n); if (seen[id]) return; var nd = whole(id, c); if (nd) out.push([g[0], n, nd, 'units']); }); });
       return out;
     };
     render();

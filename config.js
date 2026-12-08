@@ -63,3 +63,5 @@ try { var mg = document.createElement('script'); mg.src = 'menuchange.js?v=' + D
 try { var hb = document.createElement('script'); hb.src = 'batches.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(hb); } catch (e) {}
 /* Bar count tabs by where the bottles are: Top shelf, Lower shelf, Speed well, Beer cooler (bartabs.js, Dec 6 2026). FOH only. */
 try { var bt = document.createElement('script'); bt.src = 'bartabs.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(bt); } catch (e) {}
+/* Need to get rid of: shot specials under that section of the bar count (shotspecials.js, Dec 8 2026). FOH only. */
+try { var shs = document.createElement('script'); shs.src = 'shotspecials.js?v=' + Date.now(); (document.head || document.documentElement).appendChild(shs); } catch (e) {}

@@ -39,21 +39,41 @@
     }
   }
   /* The beer cooler count lists the Beers group of the shared bottle list (config/barlist), so the Beverage Director adds and
-     removes beers in one place, on his page. Par 32 each. That group is not counted a second time in the bar count. */
+     removes beers in one place, on his page. Par 32 each. That group is not counted a second time in the bar count.
+     Mixers and N/A in the cooler (Dec 8 2026, Eric: Zing Zang, Clamato, agua, Mexican Coke, Jarritos, ginger ale, tonic,
+     Dirty Sue) are the "Cooler mixers and N/A" group: counted here too, in pieces, at their own par (config/bar). */
   var beerWatch = false, beerSig = '';
+  var PHASE = /phasing out|get rid of/i, phaseOpen = false;
+  function coolerGroup(x) { return /beer|cooler/i.test(x.name); }
+  /* the cooler count's Phasing out group folds like a section (closed until opened) */
+  function foldPhase() {
+    var sec = document.querySelector('[data-fold="sec_inv_beer"]'); if (!sec) return;
+    [].slice.call(sec.querySelectorAll('p.grp')).forEach(function (pg) {
+      if (!/^phasing out/i.test(pg.textContent) || pg.parentNode.classList.contains('x-phase')) return;
+      var tw = pg.nextElementSibling; if (!tw || !tw.classList.contains('tablewrap')) return;
+      var d = document.createElement('details'); d.className = 'x-phase'; d.open = phaseOpen;
+      var sm = document.createElement('summary'); d.appendChild(sm); pg.parentNode.insertBefore(d, pg); sm.appendChild(pg); d.appendChild(tw);
+      d.addEventListener('toggle', function () { phaseOpen = d.open; });
+    });
+  }
   function beers() {
     if (beerWatch || typeof watchDoc !== 'function' || typeof COUNTFORMS === 'undefined') return; beerWatch = true;
     try { watchDoc('config/barlist', function (d) {
-      var g = d && Array.isArray(d.groups) ? d.groups.find(function (x) { return /beer/i.test(x.name); }) : null; if (!g) return;
+      var gs = d && Array.isArray(d.groups) ? d.groups.filter(coolerGroup) : []; if (!gs.length) return;
       var f = COUNTFORMS.find(function (x) { return x.id === 'inv_beer'; }); if (!f) return;
-      var sig = JSON.stringify(g.items); if (sig === beerSig) return; beerSig = sig;
-      f.groups = [['Beer cooler', g.items.map(function (b) { return [b.id, b.name, 'pieces', '', 32]; })]];
-      f.desc = 'Count every beer in the cooler in individual pieces. Par is 32 for every beer.';
+      var par = ((typeof S !== 'undefined' && S.barcfg) || {}).par || {};
+      var sig = JSON.stringify(gs) + JSON.stringify(par); if (sig === beerSig) return; beerSig = sig;
+      /* Phasing out (Dec 8 2026, Eric: Bud Light): its own folded group at the bottom of the cooler count, par 0, never ordered. */
+      gs.sort(function (a, b) { return (PHASE.test(a.name) ? 1 : 0) - (PHASE.test(b.name) ? 1 : 0); });
+      f.groups = gs.map(function (g) { var out = PHASE.test(g.name) || g.out, beer = !out && /beer/i.test(g.name);
+        return [out ? 'Phasing out' : beer ? 'Beer cooler' : g.name, g.items.map(function (b) { var p = par[b.id]; return [b.id, b.name, 'pieces', '', out ? 0 : beer ? 32 : (p == null || p === '' ? null : +p)]; })]; });
+      f.desc = 'Count every beer, mixer and N/A in the cooler in individual pieces. Par is 32 for every beer.';
       setTimeout(function () { try { render(); } catch (e) {} }, 0);
     }); } catch (e) {}
+    if (!beers.tick) beers.tick = setInterval(function () { var p = ((typeof S !== 'undefined' && S.barcfg) || {}).par; if (p && beerSig && beerSig.indexOf(JSON.stringify(p)) < 0) { beerWatch = false; beerSig = ''; beers(); } }, 6000);
   }
-  function hideBarBeers() { document.querySelectorAll('[data-fold="sec_bar"] details.fold[data-fold="inv_beers"],[data-fold="sec_bar"] details.fold[data-fold="inv_beer"]').forEach(function (d) { if (!d.hidden) d.hidden = true; }); }
-  function apply() { beers(); if (ONLY) { isolate(); hideBarBeers(); } else fold(); }
+  function hideBarBeers() { document.querySelectorAll('[data-fold="sec_bar"] details.fold[data-fold="inv_beers"],[data-fold="sec_bar"] details.fold[data-fold="inv_beer"],[data-fold="sec_bar"] details.fold[data-fold^="inv_cooler"]').forEach(function (d) { if (!d.hidden) d.hidden = true; }); }
+  function apply() { beers(); foldPhase(); if (ONLY) { isolate(); hideBarBeers(); } else fold(); }
   /* Count now, save at the end (Dec 8 2026, Eric: "I don't want to reload the page every time we click on something. Just
      save my entry and have a submit or save button at the very bottom."). Each bottle entry stays on this device (it
      survives a reload) and nothing goes to the sheet until Save or Submit at the bottom. Submit sends every entry, then
@@ -121,7 +141,7 @@
   var st = document.createElement('style');
   st.textContent = '.x-barmoved{padding:12px 0;display:grid;gap:10px;justify-items:start}.x-barmoved p{margin:0}.x-barmoved .btn{display:inline-flex;align-items:center;min-height:48px;padding:0 18px;border-radius:12px;background:var(--cherry,#8B1E1E);color:#fff;font-weight:700;text-decoration:none}' +
     '.x-dbar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:900;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 14px;border-radius:14px;background:#2A1D08;border:1px solid #F5A524;color:#FDE7C2;box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:15px}.x-dbar span{flex:1 1 200px}.x-dbar .btn{min-height:44px}.x-dsave{margin:14px 0 4px;padding:14px 16px;border-radius:14px;border:2px solid #F5A524;background:var(--bg,#000)}.x-dsave b{font-size:16px}' +
-    '.x-keep{grid-column:1/-1!important;width:auto!important;max-width:none!important;min-width:0}.x-only{grid-column:1/-1;display:grid;gap:2px;padding:14px 4px 6px}.x-only b{font-size:20px}.x-only span{opacity:.75;font-size:14px}';
+    '.x-keep{grid-column:1/-1!important;width:auto!important;max-width:none!important;min-width:0}.x-only{grid-column:1/-1;display:grid;gap:2px;padding:14px 4px 6px}.x-only b{font-size:20px}.x-only span{opacity:.75;font-size:14px}.x-phase{margin-top:10px;border-top:1px solid var(--line,#2E2E34)}.x-phase>summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center}.x-phase>summary::-webkit-details-marker{display:none}.x-phase>summary p.grp{flex:1;margin:0}.x-phase>summary p.grp span:first-child::after{content:" \\25BE";opacity:.6}.x-phase:not([open])>summary p.grp span:first-child::after{content:" \\25B8"}';
   document.head.appendChild(st);
   (function start() {
     if (typeof render !== 'function' || !document.getElementById('view')) return setTimeout(start, 300);
