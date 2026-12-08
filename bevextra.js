@@ -21,6 +21,8 @@
   function isBeer(i) { return /beer/i.test(i.group); }
   function val(doc, i) { var c = (doc && doc.c) || {}, v = c[i.id]; if (v == null) (i.was || []).some(function (o) { if (c[o] != null) { v = c[o]; return true; } return false; }); return num(v); }
   function par(i) { var p = ((get('foh_config/bar') || {}).par) || {}, v = p[i.id]; if (v == null) (i.was || []).some(function (o) { if (p[o] != null) { v = p[o]; return true; } return false; }); return num(v); }
+  /* Reorder point (Dec 8 2026): bottles go on the order only under it (0.75 unless changed), then back up to par. Beers keep ordering up to par. */
+  function rp() { var b = get('foh_config/bar') || {}, r = num(b.reorder); return r == null ? 0.75 : r; }
   function saveList(g) { var o = get('foh_config/barlist') || {}; return A.save('set', 'foh_config/barlist', { groups: g, at: Date.now(), by: A.who(), beers1: o.beers1 || undefined }); }
   function armed(id, b, t) { return A.armed(id, b, t); }
 
@@ -79,9 +81,9 @@
   function recvs() { return Object.keys(B.cache).filter(function (k) { return k.indexOf('foh_barrecv/') === 0 && B.cache[k] && B.cache[k].date; }).map(function (k) { return Object.assign({ id: k.slice(12) }, B.cache[k]); }).sort(function (a, b) { return (b.date + (b.at || 0)) > (a.date + (a.at || 0)) ? 1 : -1; }); }
   function orderHtml() {
     var w = cwk(), inv = get('foh_barinv/' + w) || {}, ord = get('foh_barorder/' + w) || {}, byV = {};
-    items().forEach(function (i) { if (isBatch(i)) return; var cur = val(inv, i), p = par(i); if (p == null || cur == null) return; var need = Math.max(0, Math.ceil(p - cur - 1e-9)); if (!need) return; var v = i.vendor || 'No distributor set'; (byV[v] = byV[v] || []).push({ i: i, cur: cur, par: p, need: need }); });
+    items().forEach(function (i) { if (isBatch(i)) return; var cur = val(inv, i), p = par(i); if (p == null || cur == null) return; if (!isBeer(i) && cur >= rp()) return; var need = Math.max(0, Math.ceil(p - cur - 1e-9)); if (!need) return; var v = i.vendor || 'No distributor set'; (byV[v] = byV[v] || []).push({ i: i, cur: cur, par: p, need: need }); });
     var vs = Object.keys(byV).sort();
-    var h = '<h3 class="xp-h">Order</h3><p class="sub">From this week’s count (' + fmt(add(w, 2)) + '): everything under par, by distributor. Change a quantity, copy the order to text or email the rep, then mark it ordered.</p>';
+    var h = '<h3 class="xp-h">Order</h3><p class="sub">From this week’s count (' + fmt(add(w, 2)) + '): every bottle under the reorder point, ordered back up to par, by distributor. Reorder when a bottle is under <input type="number" min="0" step="0.25" inputmode="decimal" style="width:70px" value="' + rp() + '" data-xrp aria-label="Reorder point">. Change a quantity, copy the order to text or email the rep, then mark it ordered.</p>';
     if (!vs.length) return h + '<p class="sub">Nothing to order yet. It fills in as the count is done.</p>';
     return h + vs.map(function (v) { var o = (ord.vendors || {})[v], lines = byV[v];
       var text = 'Vicio bar order, ' + v + ', week of ' + fmt(w) + '\n' + lines.map(function (r) { var q = oq[w + '|' + r.i.id] != null ? oq[w + '|' + r.i.id] : r.need; return q > 0 ? q + ' x ' + r.i.name + (r.i.size ? ' (' + r.i.size + ')' : '') : ''; }).filter(Boolean).join('\n');
@@ -150,7 +152,7 @@
     if (d.xct) { ctab = d.xct; draw(); return; }
     if (d.xocopy != null) { try { navigator.clipboard.writeText(d.xocopy).then(function () { A.toast('Order copied'); }, function () { A.toast('Could not copy'); }); } catch (x) { A.toast('Could not copy'); } return; }
     if (d.xomark) { var w = cwk(), inv = get('foh_barinv/' + w) || {}, lines = {};
-      items().filter(function (i) { return (i.vendor || 'No distributor set') === d.xomark && !isBatch(i); }).forEach(function (i) { var cur = val(inv, i), p = par(i); if (p == null || cur == null) return; var need = Math.max(0, Math.ceil(p - cur - 1e-9)), q = oq[w + '|' + i.id]; var n = q != null ? q : need; if (n > 0) lines[i.id] = n; });
+      items().filter(function (i) { return (i.vendor || 'No distributor set') === d.xomark && !isBatch(i); }).forEach(function (i) { var cur = val(inv, i), p = par(i); if (p == null || cur == null) return; if (!isBeer(i) && cur >= rp()) return; var need = Math.max(0, Math.ceil(p - cur - 1e-9)), q = oq[w + '|' + i.id]; var n = q != null ? q : need; if (n > 0) lines[i.id] = n; });
       var v = {}; v[d.xomark] = { at: Date.now(), lines: lines, by: A.who() }; A.save('update', 'foh_barorder/' + w, { vendors: v }); A.toast('Marked ordered'); return; }
     if (d.xrnew != null) { rv = { date: today(), vendor: '', invoice: '', lines: [{ id: '', qty: '' }] }; draw(); return; }
     if (d.xrline != null) { syncRv(); rv.lines.push({ id: '', qty: '' }); draw(); return; }
@@ -160,6 +162,7 @@
   function syncRv() { var f = document.querySelector('form[data-xrform]'); if (!f || !rv) return; rv.date = f.elements.date.value; rv.vendor = f.elements.vendor.value; rv.invoice = f.elements.invoice.value; f.querySelectorAll('[data-xrid]').forEach(function (s) { rv.lines[+s.dataset.xrid].id = s.value; }); f.querySelectorAll('[data-xrq]').forEach(function (s) { rv.lines[+s.dataset.xrq].qty = s.value; }); }
   document.addEventListener('change', function (e) {
     var el = e.target, d = el.dataset || {}, o;
+    if (d.xrp != null) { var r2 = num(el.value); A.save('update', 'foh_config/bar', { reorder: r2 == null ? 0.75 : r2 }); A.toast('Reorder point saved'); return; }
     if (d.xbon) { o = { on: {} }; o.on[d.xbon] = el.value === '' ? null : +el.value; A.save('update', 'foh_batchlog/' + cwk(), o); return; }
     if (d.xsz || d.xven) { var p = (d.xsz || d.xven).split(':'), g = groups(), it = g[+p[0]] && g[+p[0]].items[+p[1]]; if (!it) return; var v = el.value.trim(); if (d.xsz) { if (v) it.size = v; else delete it.size; } else { if (v) it.vendor = v; else delete it.vendor; } saveList(g); return; }
     if (d.xoq) { oq[d.xoq] = el.value === '' ? 0 : Math.max(0, +el.value || 0); return; }
