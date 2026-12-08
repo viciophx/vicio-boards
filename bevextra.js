@@ -18,7 +18,8 @@
   function groups() { var d = get('foh_config/barlist'); return d && Array.isArray(d.groups) ? JSON.parse(JSON.stringify(d.groups)) : []; }
   function items() { var out = []; groups().forEach(function (g) { g.items.forEach(function (i) { out.push(Object.assign({ group: g.name }, i)); }); }); return out; }
   function isBatch(i) { return /\(batch\)/i.test(i.name); }
-  function isBeer(i) { return /beer/i.test(i.group); }
+  function isBeer(i) { return /beer|cooler/i.test(i.group); }
+  function isRid(i) { return /get rid of|phasing out/i.test(i.group); }
   function val(doc, i) { var c = (doc && doc.c) || {}, v = c[i.id]; if (v == null) (i.was || []).some(function (o) { if (c[o] != null) { v = c[o]; return true; } return false; }); return num(v); }
   function par(i) { var p = ((get('foh_config/bar') || {}).par) || {}, v = p[i.id]; if (v == null) (i.was || []).some(function (o) { if (p[o] != null) { v = p[o]; return true; } return false; }); return num(v); }
   /* Reorder point (Dec 8 2026): bottles go on the order only under it (0.75 unless changed), then back up to par. Beers keep ordering up to par. */
@@ -61,7 +62,7 @@
   function batchesHtml() {
     var bl = ((get('foh_config/batchplan') || {}).items || []).filter(function (b) { return !b.norec; }), on = (get('foh_batchlog/' + cwk()) || {}).on || {};
     if (!bl.length) return '';
-    return '<h3 class="xp-h">Batches on hand</h3><p class="sub">Full bottles of each house batch, fridge and bar together (half a bottle = 0.5). Under par says Make on the batch plan.</p>' +
+    return '<h3 class="xp-h">Batch count</h3><p class="sub">Full bottles of each house batch, fridge and bar together (half a bottle = 0.5). Under par says Make on the batch plan. Saves as you go.</p>' +
       bl.map(function (b) { var id = 'v_' + b.id, v = num(on[id]), p = num(b.par), need = p != null && v != null ? Math.max(0, Math.round((p - v) * 100) / 100) : null;
         return '<div class="xp-row"><span style="flex:1"><b>' + esc(b.name) + '</b><br><span class="sub">' + (p != null ? 'Par ' + p : 'No par') + (need > 0 ? ' · <b style="color:var(--warn)">Make ' + need + '</b>' : need === 0 ? ' · <b style="color:var(--good)">At par</b>' : '') + '</span></span><input type="number" min="0" step="0.5" inputmode="decimal" style="width:84px;flex:none" value="' + (v == null ? '' : v) + '" data-xbon="' + esc(id) + '" aria-label="Bottles of ' + esc(b.name) + '"></div>'; }).join('');
   }
@@ -81,7 +82,7 @@
   function recvs() { return Object.keys(B.cache).filter(function (k) { return k.indexOf('foh_barrecv/') === 0 && B.cache[k] && B.cache[k].date; }).map(function (k) { return Object.assign({ id: k.slice(12) }, B.cache[k]); }).sort(function (a, b) { return (b.date + (b.at || 0)) > (a.date + (a.at || 0)) ? 1 : -1; }); }
   function orderHtml() {
     var w = cwk(), inv = get('foh_barinv/' + w) || {}, ord = get('foh_barorder/' + w) || {}, byV = {};
-    items().forEach(function (i) { if (isBatch(i)) return; var cur = val(inv, i), p = par(i); if (p == null || cur == null) return; if (!isBeer(i) && cur >= rp()) return; var need = Math.max(0, Math.ceil(p - cur - 1e-9)); if (!need) return; var v = i.vendor || 'No distributor set'; (byV[v] = byV[v] || []).push({ i: i, cur: cur, par: p, need: need }); });
+    items().forEach(function (i) { if (isBatch(i) || isRid(i)) return; var cur = val(inv, i), p = par(i); if (p == null || cur == null) return; if (!isBeer(i) && cur >= rp()) return; var need = Math.max(0, Math.ceil(p - cur - 1e-9)); if (!need) return; var v = i.vendor || 'No distributor set'; (byV[v] = byV[v] || []).push({ i: i, cur: cur, par: p, need: need }); });
     var vs = Object.keys(byV).sort();
     var h = '<h3 class="xp-h">Order</h3><p class="sub">From this week’s count (' + fmt(add(w, 2)) + '): every bottle under the reorder point, ordered back up to par, by distributor. Reorder when a bottle is under <input type="number" min="0" step="0.25" inputmode="decimal" style="width:70px" value="' + rp() + '" data-xrp aria-label="Reorder point">. Change a quantity, copy the order to text or email the rep, then mark it ordered.</p>';
     if (!vs.length) return h + '<p class="sub">Nothing to order yet. It fills in as the count is done.</p>';
@@ -129,6 +130,28 @@
   var satDone = false;
   function satFix() { if (satDone) return; var c = get('foh_config/bevtasks'); if (c === undefined && !B.cache['foh_config/barlist']) return; satDone = true; c = c || {}; if (c.sat1 || (c.off || {}).s2) return; A.save('update', 'foh_config/bevtasks', { off: { s2: true }, sat1: true }); }
 
+  /* ---------- Inventory page: Bar count, Beer cooler, Batch count (Dec 8 2026) ----------
+     Eric: "Under inventory, we want to have our bottle count or our bar count, and we also want to have our beer cooler
+     count, and we also want to have our batching count all under that same inventory page." The Count tab is now
+     Inventory, with three tabs at the top. Bar count and Beer cooler show that part of the count (the same staff link);
+     Batch count is the full bottles of each house batch. Order, deliveries and the bottle list stay below. */
+  var inv = 'bar'; try { inv = localStorage.getItem('vicio_bev_inv') || 'bar'; } catch (x) {}
+  function invTabs(on) {
+    var nb = document.querySelector('.nav button[data-tab="count"]');
+    if (nb && !nb.dataset.xinv) { nb.dataset.xinv = '1'; [].slice.call(nb.childNodes).forEach(function (n) { if (n.nodeType === 3 && /count/i.test(n.textContent)) n.textContent = 'Inventory'; }); }
+    var xc = document.getElementById('xcount'); if (!xc || !on) return;
+    var fr = xc.querySelector('iframe'), st = xc.querySelector('.xi-tabs');
+    if (!st) { st = document.createElement('div'); st.className = 'xi-tabs'; st.setAttribute('role', 'tablist'); xc.insertBefore(st, xc.firstChild); }
+    var h = [['bar', 'Bar count'], ['beer', 'Beer cooler'], ['batch', 'Batch count']].map(function (t) { return '<button type="button" role="tab" data-xinv="' + t[0] + '" aria-selected="' + (inv === t[0]) + '">' + t[1] + '</button>'; }).join('');
+    if (st._h !== h) { st._h = h; st.innerHTML = h; }
+    var sh = xc.querySelector('.xs-share'); if (sh) sh.style.display = inv === 'batch' ? 'none' : '';
+    if (fr && !fr.dataset.xl) { fr.dataset.xl = '1'; fr.addEventListener('load', function () { setTimeout(draw, 300); setTimeout(draw, 2500); }); }
+    if (fr) { fr.hidden = inv === 'batch';
+      try { var d = fr.contentDocument; if (d && d.body) { if (d.body.dataset.xinv !== inv) d.body.dataset.xinv = inv;
+        if (!d.getElementById('xinv-css')) { var c = d.createElement('style'); c.id = 'xinv-css'; c.textContent = 'body[data-xinv=bar] [data-fold="sec_inv_beer"]{display:none!important}body[data-xinv=beer] [data-fold="sec_bar"],body[data-xinv=beer] .x-dbar{display:none!important}'; d.head.appendChild(c); } } } catch (x) {} }
+  }
+  document.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('[data-xinv]'); if (!t || !t.closest('.xi-tabs')) return; e.preventDefault(); inv = t.dataset.xinv; try { localStorage.setItem('vicio_bev_inv', inv); } catch (x) {} draw(); var fr = document.querySelector('#xcount iframe'); try { fr && fr.contentWindow.scrollTo(0, 0); } catch (x) {} });
+
   /* ---------- placing ---------- */
   var boxes = {};
   function box(k) { if (boxes[k] && document.body.contains(boxes[k])) return boxes[k]; var b = document.createElement('div'); b.className = 'xp-box'; boxes[k] = b; return b; }
@@ -138,7 +161,10 @@
     satFix(); dressDrinkForm(); hideDeleted(); iconGlass();
     var tab = B.U.tab, app = document.getElementById('app');
     var countBox = document.querySelector('.xp-box[data-xptab="count"]');
-    place('count', tab === 'count' ? countBox : null, function () { return batchesHtml() + orderHtml() + recvHtml() + sizesHtml(); });
+    invTabs(tab === 'count');
+    var strip = document.querySelector('#xcount .xi-tabs');
+    place('batchcount', tab === 'count' && inv === 'batch' ? strip : null, function () { return batchesHtml() || '<p class="sub">No house batches on the batch plan yet.</p>'; });
+    place('count', tab === 'count' ? countBox : null, function () { return orderHtml() + recvHtml() + sizesHtml(); });
     place('menu', tab === 'menu' ? app : null, costHtml);
   }
   new MutationObserver(function () { setTimeout(draw, 0); }).observe(document.body, { childList: true, subtree: true });
@@ -152,7 +178,7 @@
     if (d.xct) { ctab = d.xct; draw(); return; }
     if (d.xocopy != null) { try { navigator.clipboard.writeText(d.xocopy).then(function () { A.toast('Order copied'); }, function () { A.toast('Could not copy'); }); } catch (x) { A.toast('Could not copy'); } return; }
     if (d.xomark) { var w = cwk(), inv = get('foh_barinv/' + w) || {}, lines = {};
-      items().filter(function (i) { return (i.vendor || 'No distributor set') === d.xomark && !isBatch(i); }).forEach(function (i) { var cur = val(inv, i), p = par(i); if (p == null || cur == null) return; if (!isBeer(i) && cur >= rp()) return; var need = Math.max(0, Math.ceil(p - cur - 1e-9)), q = oq[w + '|' + i.id]; var n = q != null ? q : need; if (n > 0) lines[i.id] = n; });
+      items().filter(function (i) { return (i.vendor || 'No distributor set') === d.xomark && !isBatch(i) && !isRid(i); }).forEach(function (i) { var cur = val(inv, i), p = par(i); if (p == null || cur == null) return; if (!isBeer(i) && cur >= rp()) return; var need = Math.max(0, Math.ceil(p - cur - 1e-9)), q = oq[w + '|' + i.id]; var n = q != null ? q : need; if (n > 0) lines[i.id] = n; });
       var v = {}; v[d.xomark] = { at: Date.now(), lines: lines, by: A.who() }; A.save('update', 'foh_barorder/' + w, { vendors: v }); A.toast('Marked ordered'); return; }
     if (d.xrnew != null) { rv = { date: today(), vendor: '', invoice: '', lines: [{ id: '', qty: '' }] }; draw(); return; }
     if (d.xrline != null) { syncRv(); rv.lines.push({ id: '', qty: '' }); draw(); return; }
@@ -179,7 +205,7 @@
   });
 
   var st = document.createElement('style');
-  st.textContent = '.xg-wrap{display:inline-flex;width:30px;justify-content:center;flex:none}.xg-ic{width:26px;height:36px;object-fit:contain;color:var(--ink)}.xp-gl{grid-template-columns:30px 1fr 60px 60px 36px 40px!important}.xp-gl.xp-th{grid-template-columns:1fr 60px 60px 36px 40px!important;padding-left:36px}' +
+  st.textContent = '.xi-tabs{display:flex;gap:6px;margin:4px 0 10px;position:sticky;top:calc(52px + env(safe-area-inset-top,0px));z-index:12;background:var(--bg);padding:6px 0}.xi-tabs button{flex:1;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:700;font-size:14.5px}.xi-tabs button[aria-selected=true]{background:var(--cherry);border-color:var(--cherry);color:#fff}#xcount .xp-box{padding-left:0;padding-right:0}' + '.xg-wrap{display:inline-flex;width:30px;justify-content:center;flex:none}.xg-ic{width:26px;height:36px;object-fit:contain;color:var(--ink)}.xp-gl{grid-template-columns:30px 1fr 60px 60px 36px 40px!important}.xp-gl.xp-th{grid-template-columns:1fr 60px 60px 36px 40px!important;padding-left:36px}' +
     '.xp-sz span{flex:1;min-width:0;font-size:14px}.xp-sz select{width:96px;flex:none}.xp-sz input{width:120px;flex:none!important}.xp-ctab{display:flex;gap:6px;margin:6px 0}.xp-ctab button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:700}.xp-ctab button[aria-selected=true]{background:var(--cherry);color:#fff;border-color:var(--cherry)}' +
     '.xp-box .card .xp-row:first-of-type{border-top:0}.xp-box select{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px;min-height:42px;font-size:15px;color:var(--ink)}';
   document.head.appendChild(st);
