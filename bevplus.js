@@ -46,14 +46,18 @@
   }
   function bottlesHtml() {
     var g = groups(); if (!g.length) return '<p class="sub">Loading the bottle list…</p>';
-    return '<h3 class="xp-h">Bottle list</h3><p class="sub">What the count lists, in the order things sit. Add, remove, rename or move bottles and beers. The count above changes within a minute.</p>' +
+    /* Dec 8 2026, Eric: "add the option for the beverage director to be able to change titles of bottles". Each name is a
+       box with a pencil: type the new name and it saves when he leaves the box (counts and par carry over to the new name).
+       Each bottle can also go to another section, and sections can be renamed or added. */
+    return '<h3 class="xp-h">Bottle list</h3><p class="sub">What the count lists, in the order things sit. To change a bottle’s name, tap the name, type the new one and tap away; its counts and par carry over. Use the section menu to move a bottle (for example to Need to get rid of). The count above changes within a minute.</p>' +
       g.map(function (gr, gi) {
         return '<details class="xp-g" data-xpg="' + gi + '"' + (open['g' + gi] ? ' open' : '') + '><summary><b>' + esc(gr.name) + '</b><span class="sub">' + gr.items.length + '</span></summary>' +
+          '<label class="xp-gname">Section name<input value="' + esc(gr.name) + '" data-xpgren="' + gi + '" aria-label="Section name"></label>' +
           gr.items.map(function (it, n) {
-            return '<div class="xp-row"><input value="' + esc(it.name) + '" data-xpren="' + gi + ':' + n + '" aria-label="Name"><button type="button" data-xpmv="' + gi + ':' + n + ':-1" aria-label="Move up">↑</button><button type="button" data-xpmv="' + gi + ':' + n + ':1" aria-label="Move down">↓</button><button type="button" class="x" data-xpdel="' + gi + ':' + n + '" aria-label="Take ' + esc(it.name) + ' off the count">×</button></div>';
+            return '<div class="xp-row xp-brow"><span class="xp-nm"><span aria-hidden="true">✎</span><input value="' + esc(it.name) + '" data-xpren="' + gi + ':' + n + '" aria-label="Name of ' + esc(it.name) + ', type to rename"></span><select data-xpto="' + gi + ':' + n + '" aria-label="Section for ' + esc(it.name) + '">' + g.map(function (x, xi) { return '<option value="' + xi + '"' + (xi === gi ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select><button type="button" data-xpmv="' + gi + ':' + n + ':-1" aria-label="Move up">↑</button><button type="button" data-xpmv="' + gi + ':' + n + ':1" aria-label="Move down">↓</button><button type="button" class="x" data-xpdel="' + gi + ':' + n + '" aria-label="Take ' + esc(it.name) + ' off the count">×</button></div>';
           }).join('') +
           '<form class="xp-add" data-xpadd="' + gi + '"><input name="n" placeholder="Add to ' + esc(gr.name) + '" aria-label="New item name"><button class="btn small primary">Add</button></form></details>';
-      }).join('');
+      }).join('') + '<form class="xp-add" data-xpnewg><input name="n" placeholder="New section name" aria-label="New section name"><button class="btn small">Add section</button></form>';
   }
 
   /* ---------- glassware ---------- */
@@ -141,6 +145,8 @@
   });
   document.addEventListener('change', function (e) {
     var el = e.target, d = el.dataset || {}, o;
+    if (d.xpto) { var pt = d.xpto.split(':'), gt = groups(), from = gt[+pt[0]], to = gt[+el.value]; if (!from || !to || from === to) return; var mv = from.items.splice(+pt[1], 1)[0]; to.items.push(mv); open['g' + el.value] = true; saveGroups(gt); toast(mv.name + ' moved to ' + to.name); return; }
+    if (d.xpgren) { var gg = groups(), gx = gg[+d.xpgren], gn = el.value.trim(); if (!gx || !gn || gn === gx.name) return; gx.name = gn; saveGroups(gg); toast('Section renamed'); return; }
     if (d.xpren) { var p = d.xpren.split(':'), g = groups(), it = g[+p[0]] && g[+p[0]].items[+p[1]], nm = el.value.trim(); if (!it || !nm || nm === it.name) return; var id = slug(nm); if (id !== it.id) { it.was = Array.from(new Set((it.was || []).concat([it.id]))); it.id = id; } it.name = nm; saveGroups(g); toast('Renamed'); return; }
     if (d.xgname) { var gi = glassItems(), g1 = gi.find(function (x) { return x.id === d.xgname; }); if (!g1 || !el.value.trim()) return; g1.name = el.value.trim(); saveGlass(gi); return; }
     if (d.xgpar) { var gp = glassItems(), g2 = gp.find(function (x) { return x.id === d.xgpar; }); if (!g2) return; g2.par = num(el.value); saveGlass(gp); return; }
@@ -150,8 +156,9 @@
     if (d.xthrs) { o = { h: {} }; o.h[d.xthrs] = el.value.trim() || null; save('update', 'foh_bevtasks/' + wk(), o); }
   });
   document.addEventListener('submit', function (e) {
-    var f = e.target, d = f.dataset || {}; if (d.xpadd == null && d.xgadd == null && d.xtadd == null && d.xeform == null) return; e.preventDefault();
+    var f = e.target, d = f.dataset || {}; if (d.xpadd == null && d.xpnewg == null && d.xgadd == null && d.xtadd == null && d.xeform == null) return; e.preventDefault();
     var n = f.elements.n ? f.elements.n.value.trim() : '';
+    if (d.xpnewg != null) { if (!n) return; var ng = groups(); if (ng.some(function (x) { return x.name.toLowerCase() === n.toLowerCase(); })) { toast('There is already a section with that name.'); return; } ng.push({ name: n, items: [] }); open['g' + (ng.length - 1)] = true; saveGroups(ng); toast('Section added'); return; }
     if (d.xpadd != null) { if (!n) return; var g = groups(), gr = g[+d.xpadd], id = slug(n); if (g.some(function (x) { return x.items.some(function (y) { return y.id === id; }); })) { toast('That one is already on the list.'); return; } gr.items.push({ id: id, name: n }); open['g' + d.xpadd] = true; saveGroups(g); toast('Added ' + n); return; }
     if (d.xgadd != null) { if (!n) return; var gi = glassItems(), gid = slug(n); if (gi.some(function (x) { return x.id === gid; })) { toast('That glass is already on the list.'); return; } gi.push({ id: gid, name: n, par: null }); saveGlass(gi); toast('Added ' + n); return; }
     if (d.xtadd != null) { if (!n) return; var o = { add: {} }; o.add['a' + Date.now().toString(36)] = { text: n, at: Date.now() }; save('update', 'foh_config/bevtasks', o); toast('Added'); return; }
@@ -163,7 +170,7 @@
   });
 
   var st = document.createElement('style');
-  st.textContent = '.xp-box{max-width:640px;margin:0 auto;padding:4px 16px 24px}.xp-h{margin:18px 0 4px;font-size:18px}.xp-g{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:0 12px}.xp-g>summary{display:flex;justify-content:space-between;align-items:center;padding:12px 0;min-height:44px;cursor:pointer;list-style:none}.xp-g>summary::-webkit-details-marker{display:none}' +
+  st.textContent = '.xp-nm{flex:1;min-width:0;display:flex;align-items:center;gap:4px}.xp-nm>span{opacity:.6;font-size:14px}.xp-nm input{flex:1;min-width:0}.xp-brow select{width:92px;flex:none;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:6px;min-height:42px;font-size:13px;color:var(--ink)}.xp-gname{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);padding:4px 0 8px}.xp-gname input{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:6px 8px;min-height:38px;font-size:15px;color:var(--ink)}' + '.xp-box{max-width:640px;margin:0 auto;padding:4px 16px 24px}.xp-h{margin:18px 0 4px;font-size:18px}.xp-g{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:0 12px}.xp-g>summary{display:flex;justify-content:space-between;align-items:center;padding:12px 0;min-height:44px;cursor:pointer;list-style:none}.xp-g>summary::-webkit-details-marker{display:none}' +
     '.xp-row{display:flex;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.xp-row input,.xp-add input,.xp-gl input,.xp-task select,.xp-task input[data-xthrs]{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px;min-height:42px;font-size:16px;color:var(--ink);min-width:0}.xp-row input{flex:1}.xp-row button,.xp-gl button,.xp-task button{height:42px;min-width:40px;border:1px solid var(--line);background:var(--surface-2);border-radius:9px;font-weight:700}.x{color:var(--bad)}' +
     '.xp-add{display:flex;gap:6px;padding:8px 0 12px}.xp-add input{flex:1}.xp-gl{display:grid;grid-template-columns:1fr 64px 64px 40px 40px;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.xp-th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;border-top:0}.xp-gl b{text-align:center}.xp-gl b.bad{color:var(--bad)}' +
     '.xp-ev{margin:6px 0 4px}.xp-evh{display:flex;justify-content:space-between;align-items:center;gap:8px}.xp-chips{display:flex;flex-wrap:wrap;gap:6px}.xp-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 10px;font-size:14px;background:var(--bg)}.xp-chip input{width:18px;height:18px}' +
