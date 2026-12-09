@@ -38,7 +38,7 @@
   /* ---------- bottle list ---------- */
   function groups() { var d = get('foh_config/barlist'); return d && Array.isArray(d.groups) ? JSON.parse(JSON.stringify(d.groups)) : []; }
   function saveGroups(g, extra) { var d = { groups: g, at: Date.now(), by: who() }; if (extra) merge(d, extra); var o = get('foh_config/barlist') || {}; if (o.beers1) d.beers1 = true; return save('set', 'foh_config/barlist', d); }
-  var beersChecked = false;
+  var beersChecked = false, delAsk = null;
   function beers() {
     if (beersChecked) return; var d = get('foh_config/barlist'); if (!d || !Array.isArray(d.groups)) return; beersChecked = true; if (d.beers1) return;
     var g = groups(), b = g.find(function (x) { return /beer/i.test(x.name); }); if (!b || !b.items.some(function (i) { return OLD_BEERS.test(i.id); })) return;
@@ -49,11 +49,12 @@
     /* Dec 8 2026, Eric: "add the option for the beverage director to be able to change titles of bottles". Each name is a
        box with a pencil: type the new name and it saves when he leaves the box (counts and par carry over to the new name).
        Each bottle can also go to another section, and sections can be renamed or added. */
-    return '<h3 class="xp-h">Bottle list</h3><p class="sub">What the count lists, in the order things sit. To change a bottle’s name, tap the name, type the new one and tap away; its counts and par carry over. Use the section menu to move a bottle (for example to Need to get rid of). The count above changes within a minute.</p>' +
+    return '<h3 class="xp-h">Bottle list</h3><p class="sub">What the count lists, in the order things sit. To change a bottle’s name, tap the name, type the new one and tap away; its counts and par carry over. Use the section menu to move a bottle (for example to Need to get rid of). Add a bottle at the bottom of its section; × takes one off (it asks first). The count changes within a minute.</p>' +
       g.map(function (gr, gi) {
         return '<details class="xp-g" data-xpg="' + gi + '"' + (open['g' + gi] ? ' open' : '') + '><summary><b>' + esc(gr.name) + '</b><span class="sub">' + gr.items.length + '</span></summary>' +
           '<label class="xp-gname">Section name<input value="' + esc(gr.name) + '" data-xpgren="' + gi + '" aria-label="Section name"></label>' +
           gr.items.map(function (it, n) {
+            if (delAsk === gi + ':' + n) return '<div class="xp-row xp-ask" role="alert"><span style="flex:1"><b>Remove ' + esc(it.name) + ' from the count?</b><br><span class="sub">Past counts stay. You can add it back any time.</span></span><button type="button" class="btn small danger" data-xpdelyes="' + gi + ':' + n + '">Yes, remove</button><button type="button" class="btn small" data-xpdelno>Cancel</button></div>';
             return '<div class="xp-row xp-brow"><span class="xp-nm"><span aria-hidden="true">✎</span><input value="' + esc(it.name) + '" data-xpren="' + gi + ':' + n + '" aria-label="Name of ' + esc(it.name) + ', type to rename"></span><select data-xpto="' + gi + ':' + n + '" aria-label="Section for ' + esc(it.name) + '">' + g.map(function (x, xi) { return '<option value="' + xi + '"' + (xi === gi ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select><button type="button" data-xpmv="' + gi + ':' + n + ':-1" aria-label="Move up">↑</button><button type="button" data-xpmv="' + gi + ':' + n + ':1" aria-label="Move down">↓</button><button type="button" class="x" data-xpdel="' + gi + ':' + n + '" aria-label="Take ' + esc(it.name) + ' off the count">×</button></div>';
           }).join('') +
           '<form class="xp-add" data-xpadd="' + gi + '"><input name="n" placeholder="Add to ' + esc(gr.name) + '" aria-label="New item name"><button class="btn small primary">Add</button></form></details>';
@@ -132,10 +133,14 @@
   /* ---------- actions ---------- */
   document.addEventListener('toggle', function (e) { var d = e.target; if (d && d.dataset && d.dataset.xpg != null) open['g' + d.dataset.xpg] = d.open; }, true);
   document.addEventListener('click', function (e) {
-    var t = e.target.closest && e.target.closest('[data-xpmv],[data-xpdel],[data-xgdel],[data-xeadd],[data-xeedit],[data-xedel],[data-xecancel],[data-xtdel]'); if (!t) return; e.preventDefault();
+    var t = e.target.closest && e.target.closest('[data-xpmv],[data-xpdel],[data-xpdelyes],[data-xpdelno],[data-xgdel],[data-xeadd],[data-xeedit],[data-xedel],[data-xecancel],[data-xtdel]'); if (!t) return; e.preventDefault();
     var d = t.dataset;
     if (d.xpmv) { var p = d.xpmv.split(':'), g = groups(), gr = g[+p[0]], i = +p[1], j = i + (+p[2]); if (!gr || j < 0 || j >= gr.items.length) return; var x = gr.items[i]; gr.items[i] = gr.items[j]; gr.items[j] = x; saveGroups(g); return; }
-    if (d.xpdel) { var q = d.xpdel.split(':'), g2 = groups(), it = g2[+q[0]].items[+q[1]]; if (!armed('p' + d.xpdel, t, 'Tap again')) return; g2[+q[0]].items.splice(+q[1], 1); saveGroups(g2); toast(it.name + ' taken off. Past counts stay.'); return; }
+    /* Dec 8 2026, Eric: "when he clicks on X to get rid of a bottle, do another confirmation button to make sure he doesn't
+       do it on accident": × asks first (Yes, remove / Cancel) right on that line. */
+    if (d.xpdel) { delAsk = d.xpdel; draw(); return; }
+    if (d.xpdelno != null) { delAsk = null; draw(); return; }
+    if (d.xpdelyes) { var q = d.xpdelyes.split(':'), g2 = groups(), it = g2[+q[0]] && g2[+q[0]].items[+q[1]]; delAsk = null; if (!it) { draw(); return; } g2[+q[0]].items.splice(+q[1], 1); saveGroups(g2); toast(it.name + ' taken off. Past counts stay.'); return; }
     if (d.xgdel) { if (!armed('g' + d.xgdel, t, 'Tap again')) return; saveGlass(glassItems().filter(function (x) { return x.id !== d.xgdel; })); toast('Glass removed'); return; }
     if (d.xeadd != null) { evEdit = 'new'; draw(); return; }
     if (d.xeedit) { evEdit = d.xeedit; draw(); return; }
@@ -170,7 +175,7 @@
   });
 
   var st = document.createElement('style');
-  st.textContent = '.xp-nm{flex:1;min-width:0;display:flex;align-items:center;gap:4px}.xp-nm>span{opacity:.6;font-size:14px}.xp-nm input{flex:1;min-width:0}.xp-brow select{width:92px;flex:none;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:6px;min-height:42px;font-size:13px;color:var(--ink)}.xp-gname{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);padding:4px 0 8px}.xp-gname input{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:6px 8px;min-height:38px;font-size:15px;color:var(--ink)}' + '.xp-box{max-width:640px;margin:0 auto;padding:4px 16px 24px}.xp-h{margin:18px 0 4px;font-size:18px}.xp-g{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:0 12px}.xp-g>summary{display:flex;justify-content:space-between;align-items:center;padding:12px 0;min-height:44px;cursor:pointer;list-style:none}.xp-g>summary::-webkit-details-marker{display:none}' +
+  st.textContent = '.xp-ask{background:var(--bad-bg);border-radius:10px;padding:10px;border-top:0;margin:4px 0}.xp-ask .btn{flex:none}.xp-nm{flex:1;min-width:0;display:flex;align-items:center;gap:4px}.xp-nm>span{opacity:.6;font-size:14px}.xp-nm input{flex:1;min-width:0}.xp-brow{flex-wrap:wrap}.xp-brow .xp-nm{flex:1 1 100%}.xp-brow select{flex:1 1 0;width:auto;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:6px;min-height:42px;font-size:13px;color:var(--ink)}.xp-gname{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);padding:4px 0 8px}.xp-gname input{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:6px 8px;min-height:38px;font-size:15px;color:var(--ink)}' + '.xp-box{max-width:640px;margin:0 auto;padding:4px 16px 24px}.xp-h{margin:18px 0 4px;font-size:18px}.xp-g{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:0 12px}.xp-g>summary{display:flex;justify-content:space-between;align-items:center;padding:12px 0;min-height:44px;cursor:pointer;list-style:none}.xp-g>summary::-webkit-details-marker{display:none}' +
     '.xp-row{display:flex;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.xp-row input,.xp-add input,.xp-gl input,.xp-task select,.xp-task input[data-xthrs]{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px;min-height:42px;font-size:16px;color:var(--ink);min-width:0}.xp-row input{flex:1}.xp-row button,.xp-gl button,.xp-task button{height:42px;min-width:40px;border:1px solid var(--line);background:var(--surface-2);border-radius:9px;font-weight:700}.x{color:var(--bad)}' +
     '.xp-add{display:flex;gap:6px;padding:8px 0 12px}.xp-add input{flex:1}.xp-gl{display:grid;grid-template-columns:1fr 64px 64px 40px 40px;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.xp-th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;border-top:0}.xp-gl b{text-align:center}.xp-gl b.bad{color:var(--bad)}' +
     '.xp-ev{margin:6px 0 4px}.xp-evh{display:flex;justify-content:space-between;align-items:center;gap:8px}.xp-chips{display:flex;flex-wrap:wrap;gap:6px}.xp-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 10px;font-size:14px;background:var(--bg)}.xp-chip input{width:18px;height:18px}' +
