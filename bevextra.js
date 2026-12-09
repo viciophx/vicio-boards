@@ -134,7 +134,8 @@
      Eric: "Under inventory, we want to have our bottle count or our bar count, and we also want to have our beer cooler
      count, and we also want to have our batching count all under that same inventory page." The Count tab is now
      Inventory, with three tabs at the top. Bar count and Beer cooler show that part of the count (the same staff link);
-     Batch count is the full bottles of each house batch. Order, deliveries and the bottle list stay below. */
+     Batch count is the full bottles of each house batch. Bottle list (add, rename, move, remove bottles) jumps straight to
+     the list. Order, deliveries and the bottle list stay below the count too. */
   var inv = 'bar'; try { inv = localStorage.getItem('vicio_bev_inv') || 'bar'; } catch (x) {}
   function invTabs(on) {
     var nb = document.querySelector('.nav button[data-tab="count"]');
@@ -142,11 +143,11 @@
     var xc = document.getElementById('xcount'); if (!xc || !on) return;
     var fr = xc.querySelector('iframe'), st = xc.querySelector('.xi-tabs');
     if (!st) { st = document.createElement('div'); st.className = 'xi-tabs'; st.setAttribute('role', 'tablist'); xc.insertBefore(st, xc.firstChild); }
-    var h = [['bar', 'Bar count'], ['beer', 'Beer cooler'], ['batch', 'Batch count']].map(function (t) { return '<button type="button" role="tab" data-xinv="' + t[0] + '" aria-selected="' + (inv === t[0]) + '">' + t[1] + '</button>'; }).join('');
+    var h = [['bar', 'Bar count'], ['beer', 'Beer cooler'], ['batch', 'Batch count'], ['list', 'Bottle list']].map(function (t) { return '<button type="button" role="tab" data-xinv="' + t[0] + '" aria-selected="' + (inv === t[0]) + '">' + t[1] + '</button>'; }).join('');
     if (st._h !== h) { st._h = h; st.innerHTML = h; }
-    var sh = xc.querySelector('.xs-share'); if (sh) sh.style.display = inv === 'batch' ? 'none' : '';
+    var sh = xc.querySelector('.xs-share'); if (sh) sh.style.display = inv === 'batch' || inv === 'list' ? 'none' : '';
     if (fr && !fr.dataset.xl) { fr.dataset.xl = '1'; fr.addEventListener('load', function () { setTimeout(draw, 300); setTimeout(draw, 2500); }); }
-    if (fr) { fr.hidden = inv === 'batch';
+    if (fr) { fr.hidden = inv === 'batch' || inv === 'list';
       try { var d = fr.contentDocument; if (d && d.body) { if (d.body.dataset.xinv !== inv) d.body.dataset.xinv = inv;
         if (!d.getElementById('xinv-css')) { var c = d.createElement('style'); c.id = 'xinv-css'; c.textContent = 'body[data-xinv=bar] [data-fold="sec_inv_beer"]{display:none!important}body[data-xinv=beer] [data-fold="sec_bar"],body[data-xinv=beer] .x-dbar{display:none!important}'; d.head.appendChild(c); } } } catch (x) {} }
   }
@@ -205,7 +206,7 @@
   });
 
   var st = document.createElement('style');
-  st.textContent = '.xi-tabs{display:flex;gap:6px;margin:4px 0 10px;position:sticky;top:calc(52px + env(safe-area-inset-top,0px));z-index:12;background:var(--bg);padding:6px 0}.xi-tabs button{flex:1;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:700;font-size:14.5px}.xi-tabs button[aria-selected=true]{background:var(--cherry);border-color:var(--cherry);color:#fff}#xcount .xp-box{padding-left:0;padding-right:0}' + '.xg-wrap{display:inline-flex;width:30px;justify-content:center;flex:none}.xg-ic{width:26px;height:36px;object-fit:contain;color:var(--ink)}.xp-gl{grid-template-columns:30px 1fr 60px 60px 36px 40px!important}.xp-gl.xp-th{grid-template-columns:1fr 60px 60px 36px 40px!important;padding-left:36px}' +
+  st.textContent = '.xi-tabs{display:flex;gap:6px;margin:4px 0 10px;position:sticky;top:calc(52px + env(safe-area-inset-top,0px));z-index:12;background:var(--bg);padding:6px 0}.xi-tabs{flex-wrap:wrap}.xi-tabs button{flex:1 1 40%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:700;font-size:14.5px}.xi-tabs button[aria-selected=true]{background:var(--cherry);border-color:var(--cherry);color:#fff}#xcount .xp-box{padding-left:0;padding-right:0}' + '.xg-wrap{display:inline-flex;width:30px;justify-content:center;flex:none}.xg-ic{width:26px;height:36px;object-fit:contain;color:var(--ink)}.xp-gl{grid-template-columns:30px 1fr 60px 60px 36px 40px!important}.xp-gl.xp-th{grid-template-columns:1fr 60px 60px 36px 40px!important;padding-left:36px}' +
     '.xp-sz span{flex:1;min-width:0;font-size:14px}.xp-sz select{width:96px;flex:none}.xp-sz input{width:120px;flex:none!important}.xp-ctab{display:flex;gap:6px;margin:6px 0}.xp-ctab button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:700}.xp-ctab button[aria-selected=true]{background:var(--cherry);color:#fff;border-color:var(--cherry)}' +
     '.xp-box .card .xp-row:first-of-type{border-top:0}.xp-box select{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px;min-height:42px;font-size:15px;color:var(--ink)}';
   document.head.appendChild(st);
