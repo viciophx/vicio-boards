@@ -30,7 +30,7 @@
   function allowed(key) { var j = eff(); return j === 'mgr' || BYPASS > 0 || String(key).indexOf(j + '_') === 0 || !/^(host|bar|expo)_/.test(key); }
   function ask() {
     var el = document.getElementById('x-job'); if (el) el.remove();
-    document.body.insertAdjacentHTML('beforeend', '<div id="x-job" role="dialog" aria-modal="true" aria-label="What is your job tonight?"><div class="xj-card"><h2>What\u2019s your job tonight?</h2><p>You\u2019ll only see what your job needs. You can switch any time.</p><div class="xj-grid">' +
+    document.body.insertAdjacentHTML('beforeend', '<div id="x-job" role="dialog" aria-modal="true" aria-label="What is your job tonight?"><div class="xj-card"><h2>What’s your job tonight?</h2><p>You’ll only see what your job needs. You can switch any time.</p><div class="xj-grid">' +
       JOBS.map(function (j) { return '<button type="button" data-xjob="' + j[0] + '"><span style="background:' + j[3] + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + j[4] + '</svg></span><b>' + j[1] + '</b>' + (j[0] === 'mgr' ? '<small>Sees everything</small>' : '') + '</button>'; }).join('') + '</div></div></div>');
   }
   function choose(j) {
@@ -42,14 +42,17 @@
     try { if (typeof whoName === 'function' && !whoName()) { var c = document.querySelector('[data-nfwho]'); if (c) setTimeout(function () { c.click(); }, 150); } } catch (e) {}
   }
   document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('[data-xjob],[data-xjobask]'); if (!b) return;
+    var b = e.target.closest && e.target.closest('[data-xjob],[data-xjobask],#rail .brand,.top .brand'); if (!b) return;
+    /* Dec 10 2026, Eric: "when I click logo take me back to who's working what station screen". The Vicio logo opens the
+       job picker (the Switch chip went away with the solo and sign-in chips). */
+    if (b.classList.contains('brand')) { if (IN_COLETTE) return; e.preventDefault(); e.stopPropagation(); ask(); return; }
     e.preventDefault(); e.stopPropagation();
     if (b.hasAttribute('data-xjobask')) ask(); else choose(b.dataset.xjob);
   }, true);
   function chip() {
     var bar = document.querySelector('#x-night .x-nfbar'); if (!bar || bar.querySelector('[data-xjobask]') || IN_COLETTE) return;
     var i = info(job());
-    bar.insertAdjacentHTML('afterbegin', '<button type="button" class="x-chip' + (i ? '' : ' need') + '" data-xjobask>' + (i ? 'Job: <b>' + i[1] + '</b> \u00b7 Switch' : 'Pick your job') + '</button>');
+    bar.insertAdjacentHTML('afterbegin', '<button type="button" class="x-chip' + (i ? '' : ' need') + '" data-xjobask>' + (i ? 'Job: <b>' + i[1] + '</b> · Switch' : 'Pick your job') + '</button>');
   }
   function enforce() {
     var j = eff(), raw = job();
@@ -75,7 +78,7 @@
     css += 'body[data-job="' + j + '"] #xp-home [data-xpgo^="mode:"]{display:none!important}body[data-job="' + j + '"] .x-jobhide{display:none!important}';
   });
   css += 'body[data-job="expo"] #x-subnav [data-tab="lists"],body[data-job="expo"] #xp-home [data-xpgo="tab:lists"]{display:none!important}' +
-    '#x-job{position:fixed;inset:0;z-index:1003;background:rgba(0,0,0,.86);display:flex;align-items:center;justify-content:center;padding:16px}.xj-card{width:min(560px,100%);background:var(--surface,#18181B);color:var(--ink,#EDEDF0);border:1px solid var(--line,#2E2E34);border-radius:22px;padding:22px}.xj-card h2{margin:0 0 4px;font-size:26px}.xj-card p{margin:0 0 16px;color:var(--muted,#A1A1AA)}' +
+    '#rail .brand,.top .brand{cursor:pointer}#x-job{position:fixed;inset:0;z-index:1003;background:rgba(0,0,0,.86);display:flex;align-items:center;justify-content:center;padding:16px}.xj-card{width:min(560px,100%);background:var(--surface,#18181B);color:var(--ink,#EDEDF0);border:1px solid var(--line,#2E2E34);border-radius:22px;padding:22px}.xj-card h2{margin:0 0 4px;font-size:26px}.xj-card p{margin:0 0 16px;color:var(--muted,#A1A1AA)}' +
     '.xj-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.xj-grid button{display:flex;flex-direction:column;align-items:center;gap:8px;min-height:140px;padding:16px 8px;border-radius:18px;border:1px solid var(--line,#2E2E34);background:var(--bg,#000);color:inherit;font:inherit;cursor:pointer}' +
     '.xj-grid span{width:66px;height:66px;border-radius:16px;display:flex;align-items:center;justify-content:center;color:#fff}.xj-grid svg{width:36px;height:36px}.xj-grid b{font-size:18px}.xj-grid small{color:var(--muted,#A1A1AA);font-size:12px}';
   st.textContent = css; document.head.appendChild(st);

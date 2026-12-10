@@ -11,6 +11,12 @@
    Batches live in caldough/batches as b.<id> = {at}. A step's tick saves in caldough/<date>.done as <step>_<id> on the
    day it was done, with the time in .at. Keyed jobs (chicken thaw and so on) save under their own key, and old
    two-batch jobs by position, as they always did.
+   Thursday bulk dough (Eric, Dec 10 2026: "We're gonna make dough every Thursday at 7 p.m. We have to decide whether we're
+   gonna do 1 batch or 2 batch. And we will bake on Saturday." Then: "mix Thursday 7pm, bulk ferment till Sat morning,
+   portion and bake"). Every batch started from now on is a bulk batch: Dough made now asks 1 or 2 batches (saved as n on
+   the batch, bulk: true). There is no pan day: it bulk ferments in the fridge, and two days after the mix it is portioned
+   in the morning and baked that afternoon (ovens 3:30 PM, bake 4 PM as before). No first stretch, no 18 hour pan rule.
+   Batches made before this keep their old steps.
    This file owns djobs, dKey and dDone on the board, including the ovens step and the by-time order the other add-ons
    used to add (their flags are set, so they leave it alone). */
 (function () {
@@ -41,7 +47,7 @@
   function h(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function today() { return iso(new Date()); }
   function dayOf(ms) { return iso(new Date(ms)); }
-  function dayName(k) { return es() ? ['domingo', 'lunes', 'martes', 'mi\u00e9rcoles', 'jueves', 'viernes', 's\u00e1bado'][parse(k).getDay()] : DAYN[parse(k).getDay()]; }
+  function dayName(k) { return es() ? ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][parse(k).getDay()] : DAYN[parse(k).getDay()]; }
   function clock(ms) { return new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
   function stamp(ms) { return dayName(dayOf(ms)) + ' ' + clock(ms); }
   function who() { try { var x = JSON.parse(localStorage.getItem('vicio_by') || 'null'); return Array.isArray(x) ? (x[0] || '') : (typeof x === 'string' ? x : ''); } catch (e) { return ''; } }
@@ -49,7 +55,7 @@
   /* Every batch that has been started and not removed, oldest first. */
   function batches() {
     var b = (S.caldough.batches || {}).b || {};
-    return Object.keys(b).filter(function (id) { return b[id] && b[id].at && !b[id].gone; }).map(function (id) { return { id: id, at: +b[id].at, by: b[id].by || '' }; }).sort(function (x, y) { return x.at - y.at; });
+    return Object.keys(b).filter(function (id) { return b[id] && b[id].at && !b[id].gone; }).map(function (id) { return { id: id, at: +b[id].at, by: b[id].by || '', n: +b[id].n || 0, bulk: !!b[id].bulk }; }).sort(function (x, y) { return x.at - y.at; });
   }
   /* Which steps of a batch are ticked, on which day, and at what time. */
   function got(b) {
@@ -67,20 +73,24 @@
     if (cache['p' + b.id]) return cache['p' + b.id];
     var td = today(), g = got(b), open = !g.bake, start = dayOf(b.at), limitAt = b.at + HOLD_H * 3600e3, limit = dayOf(limitAt);
     var ride = function (planned, done) { return done || (open && td > planned && td <= limit ? td : planned); };
-    var portion = ride(addDays(start, 1), g.portion);
-    var goal = addDays(portion, 1) > limit ? limit : addDays(portion, 1);
+    var portion = ride(addDays(start, b.bulk ? 2 : 1), g.portion);
+    var goal = b.bulk ? portion : (addDays(portion, 1) > limit ? limit : addDays(portion, 1));
     var p = { b: b, got: g, start: start, portion: portion, limit: limit, limitAt: limitAt, open: open, over: open && Date.now() > limitAt };
-    p.stretch1 = g.stretch1 || portion;                       /* the first stretch belongs to pan day; it does not carry to bake day */
-    ['stretch', 'bake'].forEach(function (s) { p[s] = ride(goal, g[s]); });
+    if (!b.bulk) {
+      p.stretch1 = g.stretch1 || portion;                     /* the first stretch belongs to pan day; it does not carry to bake day */
+      p.stretch = ride(goal, g.stretch);
+    }
+    p.bake = b.bulk ? (g.bake || portion) : ride(goal, g.bake);
     return (cache['p' + b.id] = p);
   }
   function note(p, s, k) {
     var n = [], lead = s === 'portion' || s === 'bake';   /* one note per day: the pans carry it on pan day, the bake on bake day */
     if (!lead) return '';
     n.push(t('Dough from ' + stamp(p.b.at) + '.', 'Masa del ' + stamp(p.b.at) + '.'));
-    var bakeDay = addDays(p.portion, 1) > p.limit ? p.limit : addDays(p.portion, 1), want = s === 'portion' ? addDays(p.start, 1) : bakeDay;
+    var bakeDay = p.b.bulk ? p.portion : (addDays(p.portion, 1) > p.limit ? p.limit : addDays(p.portion, 1)), want = s === 'portion' ? addDays(p.start, p.b.bulk ? 2 : 1) : bakeDay;
+    if (p.b.bulk && p.b.n) n.push(t(p.b.n + (p.b.n > 1 ? ' batches.' : ' batch.'), p.b.n + (p.b.n > 1 ? ' tandas.' : ' tanda.')));
     if (!p.got[s] && k !== want) n.push(t('Carried over from ' + dayName(want) + '.', 'Pendiente desde el ' + dayName(want) + '.'));
-    if (!p.got[s] && k === p.limit) n.push(s === 'portion' ? t('Last day: it reaches 72 hours at ' + clock(p.limitAt) + '. Pan it and bake it today.', '\u00daltimo d\u00eda: llega a 72 horas a las ' + clock(p.limitAt) + '. Ponla en moldes y hornea hoy.') : t('Last day: it reaches 72 hours at ' + clock(p.limitAt) + '.', '\u00daltimo d\u00eda: llega a 72 horas a las ' + clock(p.limitAt) + '.'));
+    if (!p.got[s] && k === p.limit) n.push(s === 'portion' ? t('Last day: it reaches 72 hours at ' + clock(p.limitAt) + '. Pan it and bake it today.', 'Último día: llega a 72 horas a las ' + clock(p.limitAt) + '. Ponla en moldes y hornea hoy.') : t('Last day: it reaches 72 hours at ' + clock(p.limitAt) + '.', 'Último día: llega a 72 horas a las ' + clock(p.limitAt) + '.'));
     return n.join(' ');
   }
 
@@ -107,10 +117,11 @@
       side.forEach(function (j) { out.push(Object.assign({}, j, { _key: j.k })); });
       batches().forEach(function (b) {
         var p = plan(b);
-        if (p.start === k) out.push(Object.assign({}, JOB.mix, { when: clock(b.at), _key: 'mix_' + b.id, _bid: b.id }));
+        var nb = b.n ? (b.n > 1 ? b.n + ' batches' : '1 batch') : '';
+        if (p.start === k) out.push(Object.assign({}, JOB.mix, { when: clock(b.at), _key: 'mix_' + b.id, _bid: b.id }, b.bulk ? { job: 'Mix the dough' + (nb ? ', ' + nb + ' (20 qt each)' : '') + ', bulk ferment in the fridge until Saturday morning' } : {}));
         STEP.forEach(function (s) {
           if (p[s] !== k || (p.got.bake && !p.got[s])) return;                    /* once it is baked, steps nobody ticked drop off */
-          out.push(Object.assign({}, JOB[s], { _key: s + '_' + b.id, _bid: b.id, detail: note(p, s, k) }));
+          out.push(Object.assign({}, JOB[s], { _key: s + '_' + b.id, _bid: b.id, detail: note(p, s, k) }, b.bulk ? (s === 'portion' ? { when: 'Morning', job: 'Portion the bulk dough into pans' + (nb ? ' (' + nb + ')' : ''), min: '30 min', r: 10 } : s === 'bake' ? { job: 'Bake the pans' + (nb ? ' (' + nb + ')' : '') } : {}) : {}));
         });
       });
     }
@@ -130,27 +141,35 @@
     if (g.bake) {
       var hrs = g.at.portion && g.at.bake ? Math.round((g.at.bake - g.at.portion) / 360000) / 10 : (g.portion && g.portion === g.bake ? 0 : null);
       s = t('Made ' + stamp(b.at) + (g.portion ? ', panned ' + (g.at.portion ? stamp(g.at.portion) : dayName(g.portion)) : '') + ', baked ' + (g.at.bake ? stamp(g.at.bake) : dayName(g.bake)) + '.', 'Hecha ' + stamp(b.at) + (g.portion ? ', en moldes ' + dayName(g.portion) : '') + ', horneada ' + dayName(g.bake) + '.');
-      if (hrs != null && hrs < PAN_MIN_H) s += ' ' + t((hrs ? hrs + ' hours' : 'Same day') + ' in the pan, under the ' + PAN_MIN_H + ' hour minimum.', (hrs ? hrs + ' horas' : 'El mismo d\u00eda') + ' en el molde, menos del m\u00ednimo de ' + PAN_MIN_H + ' horas.');
+      if (b.n) s += ' ' + t(b.n + (b.n > 1 ? ' batches.' : ' batch.'), b.n + (b.n > 1 ? ' tandas.' : ' tanda.'));
+      if (!b.bulk && hrs != null && hrs < PAN_MIN_H) s += ' ' + t((hrs ? hrs + ' hours' : 'Same day') + ' in the pan, under the ' + PAN_MIN_H + ' hour minimum.', (hrs ? hrs + ' horas' : 'El mismo día') + ' en el molde, menos del mínimo de ' + PAN_MIN_H + ' horas.');
     } else {
       var by = t(' Bake by ' + stamp(p.limitAt) + ' (72 hours).', ' Hornear antes del ' + stamp(p.limitAt) + ' (72 horas).');
-      if (p.over) by = t(' It passed 72 hours at ' + stamp(p.limitAt) + '.', ' Pas\u00f3 las 72 horas el ' + stamp(p.limitAt) + '.');
-      if (g.portion) {
+      if (p.over) by = t(' It passed 72 hours at ' + stamp(p.limitAt) + '.', ' Pasó las 72 horas el ' + stamp(p.limitAt) + '.');
+      if (b.bulk) {
+        var nbt = b.n ? t(' (' + b.n + (b.n > 1 ? ' batches)' : ' batch)'), ' (' + b.n + (b.n > 1 ? ' tandas)' : ' tanda)')) : '';
+        s = g.portion ? t('Made ' + stamp(b.at) + nbt + '. Portioned ' + (g.at.portion ? stamp(g.at.portion) : dayName(g.portion)) + '. Bake ' + dayName(p.bake) + ' at 4 PM.', 'Hecha ' + stamp(b.at) + nbt + '. Porcionada ' + dayName(g.portion) + '. Hornear el ' + dayName(p.bake) + ' a las 4 PM.')
+          : t('Made ' + stamp(b.at) + nbt + '. Bulk ferment in the fridge. Portion ' + dayName(p.portion) + ' morning and bake that afternoon at 4 PM.', 'Hecha ' + stamp(b.at) + nbt + '. Fermenta en bloque en el refrigerador. Porcionar el ' + dayName(p.portion) + ' en la mañana y hornear esa tarde a las 4 PM.');
+        s += by;
+      } else if (g.portion) {
         s = t('Made ' + stamp(b.at) + '. Panned ' + (g.at.portion ? stamp(g.at.portion) : dayName(g.portion)) + '. Bake ' + dayName(p.bake) + ' around 4 PM.', 'Hecha ' + stamp(b.at) + '. En moldes ' + dayName(g.portion) + '. Hornear el ' + dayName(p.bake) + ' como a las 4 PM.') + by;
-        if (g.portion === td) extra += ' <button type="button" class="btn x-dbtn" data-dbake="' + b.id + '">' + t('Baked it today instead', 'Se horne\u00f3 hoy') + '</button>';
+        if (g.portion === td) extra += ' <button type="button" class="btn x-dbtn" data-dbake="' + b.id + '">' + t('Baked it today instead', 'Se horneó hoy') + '</button>';
       } else s = t('Made ' + stamp(b.at) + '. Pan it ' + dayName(p.portion) + ', bake ' + dayName(p.bake) + ' around 4 PM.', 'Hecha ' + stamp(b.at) + '. Moldes el ' + dayName(p.portion) + ', hornear el ' + dayName(p.bake) + ' como a las 4 PM.') + by;
       extra += ' <button type="button" class="btn x x-dbtn" data-dgone="' + b.id + '">' + (ui.dGone === b.id ? t('Tap again to remove', 'Toca otra vez para quitar') : t('Remove', 'Quitar')) + '</button>';
     }
-    return '<p class="status x-dline' + (p.over ? ' over' : '') + '"><b>' + (g.bake ? t('Baked.', 'Horneada.') : p.over ? t('Past 72 hours.', 'Pas\u00f3 72 horas.') : t('Dough going.', 'Masa en proceso.')) + '</b> ' + h(s) + extra + '</p>';
+    return '<p class="status x-dline' + (p.over ? ' over' : '') + '"><b>' + (g.bake ? t('Baked.', 'Horneada.') : p.over ? t('Past 72 hours.', 'Pasó 72 horas.') : t('Dough going.', 'Masa en proceso.')) + '</b> ' + h(s) + extra + '</p>';
   }
   function status() {
     var now = Date.now(), list = batches().map(plan).filter(function (p) { return p.open ? now < p.limitAt + 36 * 3600e3 : (p.got.at.bake ? now - p.got.at.bake < 36 * 3600e3 : p.got.bake >= addDays(today(), -1)); });
     var going = list.some(function (p) { return p.open; });
     var html = list.map(line).join('');
-    if (!going) html += '<p class="status x-dline"><b>' + t('No dough going.', 'No hay masa en proceso.') + '</b> ' + t('The goal is a batch every Thursday. Start one whenever you make dough.', 'La meta es una tanda cada jueves. Empieza una cuando hagas masa.') + '</p>';
+    if (!going) html += '<p class="status x-dline"><b>' + t('No dough going.', 'No hay masa en proceso.') + '</b> ' + t('Dough is made every Thursday at 7 PM: 1 or 2 batches. It bulk ferments until Saturday morning, then gets portioned and baked Saturday.', 'La masa se hace cada jueves a las 7 PM: 1 o 2 tandas. Fermenta en bloque hasta el sábado en la mañana; el sábado se porciona y se hornea.') + '</p>';
     var days = [0, 1, 2, 3].map(function (i) { var k = addDays(today(), -i); return '<option value="' + k + '">' + (i === 0 ? t('Today', 'Hoy') : i === 1 ? t('Yesterday', 'Ayer') : h(dayName(k))) + '</option>'; }).join('');
     var nowHM = ('0' + new Date().getHours()).slice(-2) + ':' + ('0' + new Date().getMinutes()).slice(-2);
-    html += '<div class="x-dstart"><button type="button" class="btn primary" data-dstart="now">' + t('Dough made now', 'Masa hecha ahora') + '</button>' +
-      (ui.dForm ? '<span class="x-dform"><select id="x-dday" aria-label="' + t('Day', 'D\u00eda') + '">' + days + '</select><input type="time" id="x-dtime" value="' + nowHM + '" aria-label="' + t('Time', 'Hora') + '"><button type="button" class="btn primary" data-dstart="save">' + t('Save', 'Guardar') + '</button><button type="button" class="btn" data-dstart="cancel">' + t('Cancel', 'Cancelar') + '</button></span>'
+    var nsel = '<select id="x-dn" aria-label="' + t('How many batches', 'Cuántas tandas') + '"><option value="1">' + t('1 batch', '1 tanda') + '</option><option value="2">' + t('2 batches', '2 tandas') + '</option></select>';
+    html += '<div class="x-dstart">' + (ui.dPick ? '<span class="x-dform"><b>' + t('How many batches?', '¿Cuántas tandas?') + '</b><button type="button" class="btn primary" data-dstart="n1">' + t('1 batch', '1 tanda') + '</button><button type="button" class="btn primary" data-dstart="n2">' + t('2 batches', '2 tandas') + '</button><button type="button" class="btn" data-dstart="cancel">' + t('Cancel', 'Cancelar') + '</button></span>'
+      : '<button type="button" class="btn primary" data-dstart="now">' + t('Dough made now', 'Masa hecha ahora') + '</button>') +
+      (ui.dPick ? '' : ui.dForm ? '<span class="x-dform">' + nsel + '<select id="x-dday" aria-label="' + t('Day', 'Día') + '">' + days + '</select><input type="time" id="x-dtime" value="' + nowHM + '" aria-label="' + t('Time', 'Hora') + '"><button type="button" class="btn primary" data-dstart="save">' + t('Save', 'Guardar') + '</button><button type="button" class="btn" data-dstart="cancel">' + t('Cancel', 'Cancelar') + '</button></span>'
         : '<button type="button" class="btn" data-dstart="form">' + t('Made earlier', 'Se hizo antes') + '</button>') + '</div>';
     return '<div class="x-dmade">' + html + '</div>';
   }
@@ -178,8 +197,8 @@
     S.caldough[k] = Object.assign({}, cur, { done: Object.assign({}, cur.done, patch.done), at: Object.assign({}, cur.at, patch.at || {}) });
     save('caldough/' + k, patch);
   }
-  function startBatch(ms) {
-    var id = 'b' + Date.now().toString(36), rec = { at: ms, by: who() }, patch = { b: {} }; patch.b[id] = rec;
+  function startBatch(ms, n) {
+    var id = 'b' + Date.now().toString(36), rec = { at: ms, by: who(), n: n || 1, bulk: true }, patch = { b: {} }; patch.b[id] = rec;
     var cur = S.caldough.batches || {}, nb = Object.assign({}, cur.b); nb[id] = rec;
     S.caldough.batches = Object.assign({}, cur, { b: nb });
     save('caldough/batches', patch);
@@ -213,14 +232,14 @@
       if (j.st === 'stretch1') {
         var pk = 'portion_' + j._bid, t0 = at[pk];
         if (dn[pk] && t0 && Date.now() - t0 >= 3600e3 && Date.now() - t0 < 6 * 3600e3)
-          live = { key: j._key, late: Date.now() - t0 >= 2 * 3600e3, time: true, text: t('First stretch: the pans have been out since ' + clock(t0) + '. Stretch, cover, back in the fridge', 'Primer estirado: los moldes est\u00e1n fuera desde las ' + clock(t0) + '. Estira, tapa y al refrigerador'), done: t('Stretched', 'Estirado') };
+          live = { key: j._key, late: Date.now() - t0 >= 2 * 3600e3, time: true, text: t('First stretch: the pans have been out since ' + clock(t0) + '. Stretch, cover, back in the fridge', 'Primer estirado: los moldes están fuera desde las ' + clock(t0) + '. Estira, tapa y al refrigerador'), done: t('Stretched', 'Estirado') };
       }
     });
     var el = document.getElementById('x-dalert');
     if (!live || snooze[live.key] > Date.now()) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'x-dalert'; document.body.appendChild(el); }
     el.className = live.late ? 'late' : '';
-    el.innerHTML = '<div class="x-dal"><b>' + h(live.text) + (live.late ? ' <span>' + t('(running late)', '(ya va tarde)') + '</span>' : '') + '</b><span class="x-dalb"><button type="button" class="btn primary" data-dal="done">' + h(live.done) + '</button><button type="button" class="btn" data-dal="later">' + t('10 more minutes', '10 minutos m\u00e1s') + '</button></span></div>';
+    el.innerHTML = '<div class="x-dal"><b>' + h(live.text) + (live.late ? ' <span>' + t('(running late)', '(ya va tarde)') + '</span>' : '') + '</b><span class="x-dalb"><button type="button" class="btn primary" data-dal="done">' + h(live.done) + '</button><button type="button" class="btn" data-dal="later">' + t('10 more minutes', '10 minutos más') + '</button></span></div>';
     el.onclick = function (e) {
       var b = e.target.closest('[data-dal]'); if (!b) return;
       if (b.dataset.dal === 'later') snooze[live.key] = Date.now() + 10 * 60000; else setDone(td, live.key, true, !!live.time);
@@ -240,8 +259,8 @@
       DOUGH[dw] = cur.filter(function (j) { return j.k; });
     });
     if (typeof ES === 'object' && ES) {
-      var more = { 'Mix the dough (20 qt), into the fridge': 'Mezcla la masa (20 qt), al refrigerador', 'Portion into pans, then leave them out 1 to 2 hours': 'Porciona en moldes y d\u00e9jalos fuera 1 a 2 horas', 'First stretch, then cover and back in the fridge': 'Primer estirado, luego tapa y al refrigerador',
-        'Pull the pans from the fridge and let them rise': 'Saca los moldes del refrigerador y deja que suban', 'Stretch again if it needs it': 'Estira otra vez si hace falta', 'Bake the pans': 'Hornea los moldes', 'Pan day': 'D\u00eda de moldes', '1 to 2 hours later': '1 a 2 horas despu\u00e9s', 'Made': 'Hecha' };
+      var more = { 'Mix the dough (20 qt), into the fridge': 'Mezcla la masa (20 qt), al refrigerador', 'Portion into pans, then leave them out 1 to 2 hours': 'Porciona en moldes y déjalos fuera 1 a 2 horas', 'First stretch, then cover and back in the fridge': 'Primer estirado, luego tapa y al refrigerador',
+        'Pull the pans from the fridge and let them rise': 'Saca los moldes del refrigerador y deja que suban', 'Stretch again if it needs it': 'Estira otra vez si hace falta', 'Bake the pans': 'Hornea los moldes', 'Pan day': 'Día de moldes', '1 to 2 hours later': '1 a 2 horas después', 'Made': 'Hecha' };
       Object.keys(more).forEach(function (k) { if (ES[k] == null) ES[k] = more[k]; });
     }
     djobs = function (k) { return jobs(k); };
@@ -291,14 +310,16 @@
         var patch = { b: {} }; patch.b[id] = { gone: true }; save('caldough/batches', patch); render(); return;
       }
       var a = b.dataset.dstart;
-      if (a === 'now') { ui.dForm = false; startBatch(Date.now()); }
-      else if (a === 'form') ui.dForm = true;
-      else if (a === 'cancel') ui.dForm = false;
+      if (a === 'now') { ui.dForm = false; ui.dPick = true; }
+      else if (a === 'n1' || a === 'n2') { ui.dPick = false; startBatch(Date.now(), a === 'n2' ? 2 : 1); }
+      else if (a === 'form') { ui.dForm = true; ui.dPick = false; }
+      else if (a === 'cancel') { ui.dForm = false; ui.dPick = false; }
       else if (a === 'save') {
         var d = document.getElementById('x-dday'), tm = document.getElementById('x-dtime'), day = d ? d.value : today(), hmv = (tm && tm.value) || '12:00';
         var dt = parse(day); dt.setHours(+hmv.split(':')[0], +hmv.split(':')[1] || 0, 0, 0);
         if (dt.getTime() > Date.now()) dt = new Date();
-        ui.dForm = false; startBatch(dt.getTime());
+        var ns = document.getElementById('x-dn');
+        ui.dForm = false; startBatch(dt.getTime(), ns && ns.value === '2' ? 2 : 1);
       }
       render();
     }, true);
