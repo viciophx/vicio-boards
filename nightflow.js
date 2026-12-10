@@ -94,19 +94,19 @@
       left += it.length;
       var now = (s.due || 0) <= firstDue || s.late > 0;
       var list = '<ul class="checks">' + it.map(function (i) { return '<li><label><input type="checkbox" data-chk="shifts/' + d + '|' + i[0] + '"><span>' + esc(i[1]) + '</span></label></li>'; }).join('') + '</ul>';
-      var head = esc(title(s.k)) + (s.due ? ' \u00b7 due ' + clock(s.due) : '') + (s.late > 0 ? ' \u00b7 <b class="x-sl">late</b>' : '');
+      var head = esc(title(s.k)) + (s.due ? ' · due ' + clock(s.due) : '') + (s.late > 0 ? ' · <b class="x-sl">late</b>' : '');
       html += now ? '<p class="grp"><span>' + head + '</span><span>' + s.a + '/' + s.b + '</span></p>' + list
         : '<details class="x-later"><summary>Later: ' + head + ' <span>' + it.length + ' to do</span></summary>' + list + '</details>';
     });
     return '<section class="card edge x-solo"><div class="cardhead"><h3>Solo night: one list</h3><span class="count">' + (left ? left + ' left' : 'All done') + '</span></div>' + (html || '<p class="status">Every list is done.</p>') + '</section>';
   }
   /* ---- 4. closing handoff ---- */
-  var HQ = [['out', 'What ran out or is running low?'], ['broke', 'What broke or needs fixing?'], ['need', 'What does tomorrow\u2019s crew need to know?']], DRAFT = {};
+  var HQ = [['out', 'What ran out or is running low?'], ['broke', 'What broke or needs fixing?'], ['need', 'What does tomorrow’s crew need to know?']], DRAFT = {};
   function handoff() { return (S.shift && S.shift.handoff && S.shift.handoff.at) ? S.shift.handoff : null; }
   function closeStarted(d) { var done = (S.shift && S.shift.done) || {}; return keys(d).filter(function (k) { return /_close$/.test(k); }).some(function (k) { return flat(k, d).some(function (i) { return done[i[0]]; }); }); }
   function handoffCard(d) {
     var h = handoff(), hr = new Date().getHours();
-    if (h) return '<section class="card done x-hand"><div class="cardhead"><h3>Closing handoff</h3><span class="count">Done ' + clock(h.at) + (h.by ? ' \u00b7 ' + esc(h.by.split(' ')[0]) : '') + '</span></div><ul class="plain tight">' + HQ.map(function (q) { return '<li><b>' + q[1] + '</b> ' + esc(h[q[0]] || 'Nothing') + '</li>'; }).join('') + '</ul><button type="button" class="btn x" data-nfhedit>Change answers</button></section>';
+    if (h) return '<section class="card done x-hand"><div class="cardhead"><h3>Closing handoff</h3><span class="count">Done ' + clock(h.at) + (h.by ? ' · ' + esc(h.by.split(' ')[0]) : '') + '</span></div><ul class="plain tight">' + HQ.map(function (q) { return '<li><b>' + q[1] + '</b> ' + esc(h[q[0]] || 'Nothing') + '</li>'; }).join('') + '</ul><button type="button" class="btn x" data-nfhedit>Change answers</button></section>';
     if (!(closeStarted(d) || hr >= 22 || hr < 5)) return '';
     return '<section class="card edge x-hand"><div class="cardhead"><h3>Closing handoff</h3><span class="count">3 questions to end the night</span></div>' +
       HQ.map(function (q) { return '<label class="x-hq">' + q[1] + '<span><input type="text" data-nfh="' + q[0] + '" value="' + esc(DRAFT[q[0]] || '') + '" autocomplete="off"><button type="button" class="btn x" data-nfnone="' + q[0] + '">Nothing</button></span></label>'; }).join('') +
@@ -134,12 +134,23 @@
     if (!live()) return;
     var d = today(), view = document.getElementById('view'); if (!view || openMin(d) == null) return;
     var st = state(d), late = st.filter(function (s) { return s.late > 0; }), who = whoName();
-    var html = '<div id="x-night"><div class="x-nfbar"><button type="button" class="x-chip' + (who ? '' : ' need') + '" data-nfwho>' + (who ? 'On this iPad: <b>' + esc(who.split(' ')[0]) + '</b> \u00b7 Switch' : 'Tap to say who you are') + '</button>' +
-      '<button type="button" class="x-chip' + (solo() ? ' on' : '') + '" data-nfsolo="' + (solo() ? '0' : '1') + '">' + (solo() ? 'Solo night is on \u00b7 turn off' : 'Running it solo tonight? One list') + '</button></div>' +
-      (late.length ? '<div class="x-late"><b>Late right now</b> ' + late.map(function (s) { return esc(title(s.k)) + ' (' + (s.b - s.a) + ' left, ' + mins(s.late) + ' late)'; }).join(' \u00b7 ') + '</div>' : '') +
+    /* Dec 10 2026, Eric: "where it says who's on tonight add a checkbox for Opening Solo. Remove the running it solo
+       tonight? one list. Remove tap to say who you are." The two chips are gone; Opening solo is a checkbox in the On
+       tonight card (same switch as before: one list in time order). The first tick still asks for a name. */
+    var html = '<div id="x-night">' +
+      (late.length ? '<div class="x-late"><b>Late right now</b> ' + late.map(function (s) { return esc(title(s.k)) + ' (' + (s.b - s.a) + ' left, ' + mins(s.late) + ' late)'; }).join(' · ') + '</div>' : '') +
       (solo() ? soloList(d, st) : '') + handoffCard(d) + '</div>';
     var anchor = view.querySelector('.grid.today') || view.querySelector('details.card') || view.firstElementChild;
     if (anchor) anchor.insertAdjacentHTML('beforebegin', html); else view.insertAdjacentHTML('afterbegin', html);
+    var es = false; try { es = ui.lang === 'es'; } catch (e) {}
+    var chk = '<label class="x-solochk"><input type="checkbox" data-nfsolochk' + (solo() ? ' checked' : '') + '><span>' + (es ? 'Abriendo solo' : 'Opening solo') + '</span></label>';
+    var ex = view.querySelector('.grid.today .x-solochk input');
+    if (ex) ex.checked = solo();
+    else {
+      var oc = Array.prototype.slice.call(view.querySelectorAll('.grid.today > .card')).filter(function (c) { var h = c.querySelector('h3'); return h && /^(On (tonight|[A-Z][a-z]+day)|Esta noche)/.test(h.textContent.trim()); })[0];
+      if (oc) oc.insertAdjacentHTML('beforeend', chk);
+      else { var xn = document.getElementById('x-night'); if (xn) xn.insertAdjacentHTML('afterbegin', chk); }
+    }
     /* due badges on each list card */
     st.forEach(function (s) {
       if (!s.due) return;
@@ -156,8 +167,10 @@
     var js = JSON.stringify(sum);
     if (js !== lastSum && js !== JSON.stringify((S.shift && S.shift.sum) || {})) { lastSum = js; clearTimeout(draw.t); draw.t = setTimeout(function () { save('shifts/' + d, { sum: sum }); }, 4000); }
   }
+
+  document.addEventListener('change', function (e) { var el = e.target; if (!el.dataset || el.dataset.nfsolochk == null) return; setSolo(el.checked); });
   var st0 = document.createElement('style');
-  st0.textContent = '#x-night{display:grid;gap:10px;margin:0 0 12px}.x-nfbar{display:flex;flex-wrap:wrap;gap:8px}.x-chip{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line,#2E2E34);background:var(--bg,#000);color:var(--ink,#EDEDF0);font:600 15px system-ui,-apple-system,sans-serif;cursor:pointer}.x-chip.need{background:#D9A441;color:#111;border-color:#D9A441}.x-chip.on{border-color:var(--cherry,#E5484D);color:var(--cherry,#E5484D)}' +
+  st0.textContent = '#x-night{display:grid;gap:10px;margin:0 0 12px}.x-nfbar{display:flex;flex-wrap:wrap;gap:8px}.x-solochk{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px;font-weight:700;cursor:pointer}.x-solochk input{width:26px;height:26px;flex:none}.x-chip{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line,#2E2E34);background:var(--bg,#000);color:var(--ink,#EDEDF0);font:600 15px system-ui,-apple-system,sans-serif;cursor:pointer}.x-chip.need{background:#D9A441;color:#111;border-color:#D9A441}.x-chip.on{border-color:var(--cherry,#E5484D);color:var(--cherry,#E5484D)}' +
     '.x-late{padding:12px 14px;border-radius:12px;border:2px solid var(--cherry,#E5484D);background:rgba(229,72,77,.14);color:var(--ink,#EDEDF0);font-size:15px}.x-late b{color:var(--cherry,#E5484D);margin-right:6px}.pill.bad{background:var(--cherry,#8B1E1E);color:#fff}' +
     '.x-later{margin:8px 0;padding:8px 10px;border:1px solid var(--line,#2E2E34);border-radius:10px}.x-later summary{cursor:pointer;font-weight:600;color:var(--muted,#A1A1AA)}.x-later summary span{float:right}.x-sl{color:var(--cherry,#E5484D)}' +
     '.x-hq{display:block;font-weight:600;margin:10px 0}.x-hq span{display:flex;gap:8px;margin-top:6px}.x-hq input{flex:1;min-height:46px;font-size:16px}.x-hq .btn{min-height:46px}.x-hmsg{color:#F5A524;font-weight:700;margin-left:10px}' +
