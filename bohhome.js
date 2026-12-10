@@ -99,7 +99,9 @@
     var b = document.getElementById('bh-bar'), app = document.querySelector('.app'); if (!app) return;
     var steps = job === 'prep' ? '<span class="bh-steps" role="tablist">' + [[1, tt('1  What’s low', '1  Qué falta')], [2, tt('2  Prep list', '2  Lista de prep')]].map(function (s) { var on = (s[0] === 1 && ui.tab === 'inventory') || (s[0] === 2 && ui.tab === 'prep'); return '<button type="button" role="tab" aria-selected="' + on + '" data-bhstep="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '</span>' : '';
     var q = function (k, n) { return '<button type="button" class="bh-q' + (job === k ? ' on' : '') + '" data-bhgo="' + k + '">' + ico(k) + '<span>' + n + '</span></button>'; };
-    var h = '<button type="button" class="bh-homebtn" data-bhhome>' + ico('home') + '<span>' + tt('Home', 'Inicio') + '</span></button><b class="bh-title">' + esc(title()) + '</b>' + steps + '<span class="bh-sp"></span>' + q('logs', tt('Logs', 'Registros')) + q('recipes', tt('Recipes', 'Recetas')) + '<button type="button" class="bh-q" data-bhsearch>' + ico('search') + '<span>' + tt('Search', 'Buscar') + '</span></button>';
+    var h = '<button type="button" class="bh-homebtn" data-bhhome>' + ico('home') + '<span>' + tt('Home', 'Inicio') + '</span></button><b class="bh-title">' + esc(title()) + '</b>' + steps + '<span class="bh-sp"></span>' + q('logs', tt('Logs', 'Registros')) + q('recipes', tt('Recipes', 'Recetas')) + '<button type="button" class="bh-q" data-bhsearch>' + ico('search') + '<span>' + tt('Search', 'Buscar') + '</span></button>' +
+      /* Dec 10 2026, Eric: "I clicked BOH Open and don't have a way to select English". The language switch is on this bar in every job. */
+      '<button type="button" class="bh-q bh-lang2" data-act="lang" aria-label="' + (es() ? 'Switch to English' : 'Cambiar a español') + '">' + (es() ? 'English' : 'Español') + '</button>';
     if (!b) { b = document.createElement('div'); b.id = 'bh-bar'; app.insertBefore(b, app.firstChild); }
     if (b._h !== h) { b._h = h; b.innerHTML = h; }
   }
