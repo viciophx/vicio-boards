@@ -8,8 +8,12 @@ window.VICIO_API = 'https://script.google.com/macros/s/AKfycbwnt4jHMTZlybdKiFQf6
    nav23, navplus, navtight, fohnav, tight, phone, job: navigation and layout. menu27, drinks27, specs, menuchange,
    menuclean, batches: menus, drink specs and batch recipes. refs: reference pages. ondeck: kitchen on-deck times.
    bartabs: the bar and cooler counts for the Beverage Director. shotspecials: shot specials on Need to get rid of.
-   bohhome: the kitchen's pick-your-job home screen (preview: only where kitchen.html?new=1 was opened).
-   bohopen: the kitchen opening list by category (same preview). */
+   bohhome: the kitchen's pick-your-job home screen.
+   bohopen: the kitchen opening list by category. */
+/* The new kitchen layout (bohhome, bohopen, the Céntrico order form in bohinv) is ON for every device (Eric, Dec 10 2026:
+   "yes switch"). Those add-ons read vicio_boh_new. To put one device back on the old layout open kitchen.html?new=0 once;
+   kitchen.html?new=1 brings the new one back. */
+(function () { try { var q = location.search; if (/[?&]new=0/.test(q)) localStorage.setItem('vicio_boh_old', '1'); if (/[?&]new=1/.test(q)) localStorage.removeItem('vicio_boh_old'); if (localStorage.getItem('vicio_boh_old') === '1') localStorage.removeItem('vicio_boh_new'); else localStorage.setItem('vicio_boh_new', '1'); } catch (e) {} })();
 (function () {
   var ALL = ['nov21', 'runicons', 'nov21c', 'barcount', 'parlock', 'bottleinfo', 'bottlepics', 'atticcount', 'bib', 'bohinv', 'orderwhole', 'voicecount', 'barsubmit', 'es23', 'nightflow', 'nav23', 'navplus', 'menu27', 'drinks27', 'phone', 'job', 'specs', 'refs', 'tight', 'navtight', 'ondeck', 'fohnav', 'menuclean', 'menuchange', 'batches', 'bartabs', 'shotspecials', 'bohhome', 'bohopen'];
   /* The count on its own (foh.html?barcount: the Beverage Director's Inventory tab, the staff link, the test link) loads
