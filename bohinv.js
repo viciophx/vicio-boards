@@ -41,13 +41,20 @@
     [/garlic parm.*butter/i, '26'], [/garlic parm/i, '25'], [/rub/i, '27'], [/serrano/i, '28'], [/macha/i, '29'], [/slaw/i, '30'], [/^(?!.*(spear|fried)).*pickle/i, '31'], [/carnitas/i, '32'], [/birria/i, '33'], [/bacon/i, '34']];
   var PICS = {}; if (window.__VICIO_PREPICS) Object.keys(window.__VICIO_PREPICS).forEach(function (k) { PICS[k] = window.__VICIO_PREPICS[k]; });
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  /* PREVIEW (Dec 9 2026): the Céntrico order form, the birria and deli container removals and the job-first layout only
+     run where the new BOH has been switched on (kitchen.html?new=1 once on that device). */
+  var NEW = false; try { NEW = localStorage.getItem('vicio_boh_new') === '1' || /[?&]new=1/.test(location.search); if (/[?&]new=0/.test(location.search)) NEW = false; } catch (e) {}
+  function bhJob() { return NEW ? (window.__bhJob || '') : ''; }
   function picFor(id, name) {
     var k = MAP[id]; if (!k) { var hit = NAMES.filter(function (x) { return x[0].test(name || ''); })[0]; k = hit && hit[1]; }
     return k && PICS[k] ? PICS[k] : null;
   }
   function tabs() {
     var t = ui.kinvTab === 'whole' || ui.kinvTab === 'centrico' ? ui.kinvTab : 'prep';
-    return '<div class="x-ktabs" role="tablist">' + [['prep', 'Prepped', 'Preparado'], ['whole', 'Whole product', 'Producto entero'], ['centrico', 'From C\u00e9ntrico', 'De C\u00e9ntrico']].map(function (b) {
+    if (bhJob() === 'prep') return '';
+    var list = [['prep', 'Prepped', 'Preparado'], ['whole', 'Whole product', 'Producto entero'], NEW ? ['centrico', 'Céntrico order', 'Pedido a Céntrico'] : ['centrico', 'From Céntrico', 'De Céntrico']];
+    if (bhJob() === 'inventory') list = list.slice(1);
+    return '<div class="x-ktabs" role="tablist">' + list.map(function (b) {
       var es = false; try { es = typeof lang === 'function' ? lang() === 'es' : ui.lang === 'es'; } catch (e) {}
       return '<button type="button" role="tab" aria-selected="' + (t === b[0]) + '" class="' + (t === b[0] ? 'on' : '') + '" data-ktab="' + b[0] + '">' + (es ? b[2] : b[1]) + '</button>';
     }).join('') + '</div>';
@@ -70,7 +77,7 @@
     '.x-tile img,.x-tile .x-nopic{width:64px;height:64px;border-radius:50%;object-fit:cover;background:rgba(127,127,127,.15)}.x-tile b{font-size:14px;line-height:1.2}.x-tile i{font-style:normal;font-weight:800;font-size:13px;letter-spacing:.06em;min-height:16px}' +
     '.x-tile.low{border-color:#F5A524;background:rgba(245,165,36,.16)}.x-tile.low i{color:#B45309}.x-tile.out{border-color:#E5484D;background:rgba(229,72,77,.18)}.x-tile.out i{color:#C62828}' +
     '.x-lowline{margin:6px 0;font-size:16px}.x-lowline b{display:inline-block;min-width:44px;font-size:12px;letter-spacing:.06em;text-transform:uppercase}.x-out{color:#C62828}.x-lw{color:#B45309}' +
-    '.x-khide{display:none!important}td.x-kcell{display:flex;align-items:center;gap:12px;min-height:64px}.x-kpic{flex:none;width:56px;height:56px;border-radius:50%;object-fit:cover;box-shadow:0 1px 3px rgba(0,0,0,.4)}' +
+    '.x-cotot{font-size:22px;margin:0 0 10px}.x-cogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:0 28px}.x-corow{display:flex;align-items:center;gap:8px;padding:8px 6px;border-top:1px solid var(--line,#D8D2CA);border-radius:8px}.x-corow.on{background:rgba(46,160,67,.12)}.x-coname{flex:1;min-width:0;font-weight:700;font-size:17px}.x-cob{flex:none;width:52px;height:52px;border-radius:12px;border:1px solid var(--line,#D8D2CA);background:var(--surface,#fff);color:var(--ink,inherit);font-size:26px;font-weight:700;cursor:pointer}.x-corow input{flex:none!important;width:84px!important;min-width:0;height:52px;text-align:center;font-size:20px;font-weight:700;border-radius:12px;border:1px solid var(--line,#D8D2CA);background:var(--bg,#fff);color:var(--ink,inherit)}.x-cou{width:38px;font-size:14px;opacity:.7}.x-khide{display:none!important}td.x-kcell{display:flex;align-items:center;gap:12px;min-height:64px}.x-kpic{flex:none;width:56px;height:56px;border-radius:50%;object-fit:cover;box-shadow:0 1px 3px rgba(0,0,0,.4)}' +
     '';
   document.head.appendChild(st);
   var BASE = null;
@@ -95,7 +102,7 @@
     var d = pDay(), day = pDoc(), low = day.low || {}, groups = kGroups(), outs = [], lows = [];
     groups.forEach(function (g) { g[1].forEach(function (x) { if (low[x[0]] === 'out') outs.push(x[1]); else if (low[x[0]] === 'low') lows.push(x[1]); }); });
     var chk = day.check && day.check.at ? day.check : null;
-    var top = '<section class="card x-lowtop' + (outs.length ? ' edge' : '') + '"><div class="cardhead"><h3>To prep</h3><span class="count">' + (outs.length + lows.length ? outs.length + ' out \u00b7 ' + lows.length + ' low' : 'Nothing marked') + '</span></div>' +
+    var top = '<section class="card x-lowtop' + (outs.length ? ' edge' : '') + '"><div class="cardhead"><h3>To prep</h3><span class="count">' + (outs.length + lows.length ? outs.length + ' out · ' + lows.length + ' low' : 'Nothing marked') + '</span></div>' +
       (outs.length ? '<p class="x-lowline"><b class="x-out">Out</b> ' + outs.map(esc).join(', ') + '</p>' : '') + (lows.length ? '<p class="x-lowline"><b class="x-lw">Low</b> ' + lows.map(esc).join(', ') + '</p>' : '') +
       (!outs.length && !lows.length ? '<p class="status">Walk each station. Tap what is low. Tap twice if it is out. Leave the rest alone.</p>' : '') +
       '<div class="nav"><button type="button" class="btn primary" data-klowdone>' + (chk ? 'Checked again' : 'Done checking') + '</button>' + (chk ? '<span class="status">Checked by ' + esc(chk.by || 'someone') + ' at ' + new Date(chk.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + '</span>' : '<span class="status">Tap when you have walked every station.</span>') + '</div></section>';
@@ -107,7 +114,7 @@
       }).join('') + '</div></section>';
     }).join('');
     var nav = typeof prepNav === 'function' ? prepNav() : '';
-    return '<h2>What\u2019s low?</h2><p class="status">One tap: low. Two taps: out. Three taps: back to fine.</p>' + nav + top + cards +
+    return '<h2>What’s low?</h2><p class="status">One tap: low. Two taps: out. Three taps: back to fine.</p>' + nav + top + cards +
       (isMgr() ? '<p class="nav"><button type="button" class="btn" data-kedit="1">Edit pars and items</button></p>' : '');
   }
   document.addEventListener('click', function (e) {
@@ -127,21 +134,80 @@
     day.low = Object.assign({}, day.low, lo); day.oh = Object.assign({}, day.oh, o);
     save('prep/' + d, { low: lo, oh: o }); render();
   }, true);
-  function view() { var w = ui.kinvTab === 'whole' || ui.kinvTab === 'centrico'; return tabs() + (w ? (BASE ? (ui.kinvTab === 'whole' ? withFreezer(BASE()) : BASE()) : '') : (ui.kprepEdit && isMgr() ? '<p class="nav"><button type="button" class="btn" data-kedit="0">Back to What\u2019s low</button></p>' + prepCount() : lowView())); }
+  function view() { if (bhJob() === 'inventory' && ui.kinvTab !== 'whole' && ui.kinvTab !== 'centrico') ui.kinvTab = 'whole'; if (NEW && ui.kinvTab === 'centrico') return tabs() + orderView(); var w = ui.kinvTab === 'whole' || (!NEW && ui.kinvTab === 'centrico'); return tabs() + (w ? (BASE ? (ui.kinvTab === 'whole' ? withFreezer(BASE()) : BASE()) : '') : (ui.kprepEdit && isMgr() ? '<p class="nav"><button type="button" class="btn" data-kedit="0">Back to What’s low</button></p>' + prepCount() : lowView())); }
   /* Whole product and From Céntrico share the Saturday count; each shows only its own areas. */
   function split() {
-    if (ui.tab !== 'inventory' || (ui.kinvTab !== 'whole' && ui.kinvTab !== 'centrico')) { Array.prototype.forEach.call(document.querySelectorAll('.x-khide'), function (x) { x.classList.remove('x-khide'); }); return; }
+    if (ui.tab !== 'inventory' || (ui.kinvTab !== 'whole' && (NEW || ui.kinvTab !== 'centrico'))) { Array.prototype.forEach.call(document.querySelectorAll('.x-khide'), function (x) { x.classList.remove('x-khide'); }); return; }
     var cen = ui.kinvTab === 'centrico';
     Array.prototype.forEach.call(document.querySelectorAll('#view .grid > .card'), function (sec) {
       var h = sec.querySelector('.cardhead h3, h3'); if (!h) return;
-      var isC = /c[e\u00e9]ntrico/i.test(h.textContent);
+      var isC = /c[eé]ntrico/i.test(h.textContent);
       sec.classList.toggle('x-khide', !(cen ? isC : !isC));
-      if (isC && cen && !sec.dataset.x27) { sec.dataset.x27 = '1'; h.textContent = 'From C\u00e9ntrico'; }
+      if (isC && cen && !sec.dataset.x27) { sec.dataset.x27 = '1'; h.textContent = 'From Céntrico'; }
     });
   }
+
+  /* ---- Céntrico order (Dec 9 2026) ----
+     Eric: "The from Céntrico should be an easy way to be able to fill out what we need. Remove the par for now, but I want
+     to know how many pounds of everything we're getting." The third Inventory tab is now an order form, not a count: one
+     row per item with minus, plus and a box, in pounds (supplies in each), no par. The top shows how many pounds are on
+     the order. Saved per day as corder/<date> = { q: { id: amount }, sent: { at, by } }. Managers can add or remove items
+     (config/corder = { add: [{id,name,g,u}], off: { id: true } }).
+     Produce list from Eric, Dec 9: yellow, red and white onion, cilantro, chile güero, serranos, oranges, limes, lemons,
+     tomatoes; white towels, yellow towels and fryer filters. The earlier items stay. */
+  var OG = [['Produce', [['yonion', 'Yellow onion'], ['ronion', 'Red onion'], ['cen_whiteonion', 'White onion'], ['cen_cilantro', 'Cilantro'], ['cen_guero', 'Chile güero'], ['cen_serrano', 'Serranos'], ['cen_greenchile', 'Anaheim chile (green chile)'], ['tomato', 'Tomatoes'], ['cen_mushrooms', 'Mushrooms'], ['orange', 'Oranges'], ['lime', 'Limes'], ['lemon', 'Lemons']], 'lb'],
+    ['Meat and cheese', [['cen_carnitas', 'Carnitas'], ['cen_bacon', 'Bacon'], ['cen_patties', 'Burger patties'], ['cen_queso', 'Queso fresco']], 'lb'],
+    ['Pantry', [['cen_pickledonion', 'Pickled red onions'], ['cen_salt', 'Salt'], ['cen_sugar', 'Sugar'], ['cen_ketchup', 'Ketchup']], 'lb'],
+    ['Supplies', [['towel_w', 'White towels'], ['towel_y', 'Yellow towels'], ['fryfilter', 'Fryer filters']], 'each']];
+  var CO = {}, CCFG = {}, coWatch = false, coEdit = false;
+  function coDay() { if (!ui.coDate) ui.coDate = iso(new Date()); return ui.coDate; }
+  function coItems() {
+    var off = CCFG.off || {}, out = OG.map(function (g) { return { name: g[0], items: g[1].filter(function (x) { return !off[x[0]]; }).map(function (x) { return { id: x[0], name: x[1], u: g[2] }; }) }; });
+    (CCFG.add || []).forEach(function (a) { if (!a || !a.id || off[a.id]) return; var g = out.filter(function (x) { return x.name === a.g; })[0]; if (!g) { g = { name: a.g || 'Other', items: [] }; out.push(g); } g.items.push({ id: a.id, name: a.name, u: a.u || 'lb', own: true }); });
+    return out.filter(function (g) { return g.items.length; });
+  }
+  function coNum(v) { return v === '' || v == null || isNaN(+v) ? null : +v; }
+  function coTotals(q) { var lb = 0, n = 0, ea = 0; coItems().forEach(function (g) { g.items.forEach(function (i) { var v = coNum(q[i.id]); if (!v) return; n++; if (i.u === 'lb') lb += v; else ea += v; }); }); return { lb: Math.round(lb * 100) / 100, n: n, ea: ea }; }
+  function coSum(q) { var t = coTotals(q); return t.n ? '<b>' + t.lb + ' lb</b> of food' + (t.ea ? ' · <b>' + t.ea + '</b> supplies' : '') + ' · ' + t.n + ' item' + (t.n === 1 ? '' : 's') : 'Nothing on the order yet'; }
+  function coText(d, q) { var L = ['Vicio order from Céntrico, ' + longDate(d)]; coItems().forEach(function (g) { g.items.forEach(function (i) { var v = coNum(q[i.id]); if (v) L.push(v + (i.u === 'lb' ? ' lb ' : ' ') + i.name); }); }); var t = coTotals(q); L.push('Total: ' + t.lb + ' lb' + (t.ea ? ', ' + t.ea + ' supplies' : '')); return L.join('\n'); }
+  function orderView() {
+    if (!coWatch) { coWatch = true; try { watchCol('corder', function (o) { CO = o || {}; if (ui.tab === 'inventory' && ui.kinvTab === 'centrico' && !(document.activeElement && document.activeElement.dataset && document.activeElement.dataset.coq)) render(); }); watchDoc('config/corder', function (d) { CCFG = d || {}; if (ui.tab === 'inventory' && ui.kinvTab === 'centrico' && !coEdit) render(); }); } catch (e) {} }
+    var d = coDay(), doc = CO[d] || {}, q = doc.q || {}, cur = d === iso(new Date()), sent = doc.sent && doc.sent.at ? doc.sent : null;
+    var h = '<h2>Order from Céntrico</h2><p class="status">Type or tap how much we need. Food is in pounds. It saves as you go.</p>' +
+      '<div class="bar"><div class="nav"><button type="button" class="btn" data-coday="-1" aria-label="Previous day">Back</button><div class="date">' + esc(longDate(d)) + (cur ? ' <span class="pill good">Today</span>' : '') + '</div><button type="button" class="btn" data-coday="1" aria-label="Next day">Next</button>' + (cur ? '' : '<button type="button" class="btn" data-coday="0">Today</button>') + '</div></div>' +
+      '<section class="card edge x-cosum"><p class="x-cotot" data-cotot>' + coSum(q) + '</p>' + (sent ? '<p class="status">Sent by ' + esc(sent.by || 'someone') + ' at ' + new Date(sent.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + '. Change a number and send again if something was missed.</p>' : '') +
+      '<div class="nav"><button type="button" class="btn primary" data-cosent>' + (sent ? 'Send again' : 'Order sent') + '</button><button type="button" class="btn" data-cocopy>Copy the order</button><button type="button" class="btn" data-coclear>Clear</button></div></section>';
+    h += coItems().map(function (g) {
+      var n = g.items.filter(function (i) { return coNum(q[i.id]); }).length;
+      return '<section class="card"><div class="cardhead"><h3>' + esc(g.name) + '</h3><span class="count">' + (n ? n + ' on the order' : '') + '</span></div><div class="x-cogrid">' + g.items.map(function (i) {
+        var v = coNum(q[i.id]);
+        return '<div class="x-corow' + (v ? ' on' : '') + '"><span class="x-coname">' + esc(i.name) + '</span>' + (coEdit ? '<button type="button" class="btn" data-codel="' + esc(i.id) + '">Remove</button>' :
+          '<button type="button" class="x-cob" data-costep="-1" data-id="' + esc(i.id) + '" aria-label="Less ' + esc(i.name) + '">−</button><input type="number" min="0" step="any" inputmode="decimal" data-coq="' + esc(i.id) + '" value="' + (v == null ? '' : v) + '" placeholder="0" aria-label="' + esc(i.name) + ', ' + i.u + '"><button type="button" class="x-cob" data-costep="1" data-id="' + esc(i.id) + '" aria-label="More ' + esc(i.name) + '">+</button><span class="x-cou">' + i.u + '</span>') + '</div>';
+      }).join('') + '</div></section>';
+    }).join('');
+    if (isMgr()) h += coEdit ? '<section class="card"><h3>Add an item</h3><div class="nav"><input id="co-name" placeholder="Item name" style="flex:1;min-width:160px"><select id="co-g">' + OG.map(function (g) { return '<option>' + g[0] + '</option>'; }).join('') + '</select><select id="co-u"><option>lb</option><option>each</option></select><button type="button" class="btn primary" data-coadd>Add</button><button type="button" class="btn" data-coedit="0">Done</button></div></section>'
+      : '<p class="nav"><button type="button" class="btn" data-coedit="1">Add or remove items</button></p>';
+    return h;
+  }
+  function coWho() { var who = ''; try { who = (typeof whoName === 'function' && whoName()) || (ui.who && ui.who.name) || ''; } catch (x) {} return who; }
+  function coSet(id, v) { var d = coDay(), doc = CO[d] = Object.assign({}, CO[d]); doc.q = Object.assign({}, doc.q); doc.q[id] = v; var p = { q: {}, at: Date.now() }; p.q[id] = v; save('corder/' + d, p); }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-coday],[data-costep],[data-cosent],[data-cocopy],[data-coclear],[data-coedit],[data-codel],[data-coadd]'); if (!t) return;
+    e.preventDefault(); e.stopPropagation(); var ds = t.dataset, d = coDay(), q = (CO[d] || {}).q || {};
+    if (ds.coday != null) { var n = +ds.coday; if (!n) ui.coDate = iso(new Date()); else { var x = parse(d); x.setDate(x.getDate() + n); ui.coDate = iso(x); } render(); return; }
+    if (ds.costep) { var cur = coNum(q[ds.id]) || 0, nv = Math.max(0, Math.round((cur + (+ds.costep)) * 100) / 100); coSet(ds.id, nv || null); render(); return; }
+    if (ds.coedit != null) { coEdit = ds.coedit === '1'; render(); return; }
+    if (ds.codel) { var off = {}; off[ds.codel] = true; CCFG.off = Object.assign({}, CCFG.off, off); save('config/corder', { off: off }); render(); return; }
+    if (t.hasAttribute('data-coadd')) { var nm = (document.getElementById('co-name').value || '').trim(); if (!nm) return; var add = (CCFG.add || []).concat([{ id: 'c' + Date.now().toString(36), name: nm, g: document.getElementById('co-g').value, u: document.getElementById('co-u').value }]); CCFG.add = add; save('config/corder', { add: add }); render(); return; }
+    if (t.hasAttribute('data-cocopy')) { var txt = coText(d, q); try { navigator.clipboard.writeText(txt).then(function () { t.textContent = 'Copied'; }, function () { prompt('Copy the order', txt); }); } catch (x) { prompt('Copy the order', txt); } return; }
+    if (t.hasAttribute('data-coclear')) { if (!coTotals(q).n || !confirm('Clear every number on this order?')) return; var z = {}; Object.keys(q).forEach(function (k) { z[k] = null; }); CO[d] = Object.assign({}, CO[d], { q: {}, sent: null }); save('corder/' + d, { q: z, sent: null }); render(); return; }
+    if (t.hasAttribute('data-cosent')) { if (!coTotals(q).n) { alert('Nothing is on the order yet.'); return; } var who = coWho(); if (!who) { who = (prompt('Your first name') || '').trim(); if (!who) return; } var s = { at: Date.now(), by: who }; CO[d] = Object.assign({}, CO[d], { sent: s }); save('corder/' + d, { sent: s }); render(); }
+  }, true);
+  document.addEventListener('input', function (e) { var el = e.target; if (!el.dataset || !el.dataset.coq) return; var d = coDay(), q = Object.assign({}, (CO[d] || {}).q); q[el.dataset.coq] = coNum(el.value); var tt = document.querySelector('[data-cotot]'); if (tt) tt.innerHTML = coSum(q); var r = el.closest('.x-corow'); if (r) r.classList.toggle('on', !!coNum(el.value)); });
+  document.addEventListener('change', function (e) { var el = e.target; if (!el.dataset || !el.dataset.coq) return; coSet(el.dataset.coq, coNum(el.value) || null); });
   var CEN = [['cen_carnitas', 'Carnitas'], ['cen_pickledonion', 'Pickled red onions'], ['cen_whiteonion', 'White onions'], ['cen_cilantro', 'Cilantro'], ['cen_towels', 'Towels'],
     ['cen_salt', 'Salt'], ['cen_sugar', 'Sugar'], ['cen_patties', 'Burger patties'], ['cen_queso', 'Queso fresco'], ['cen_mushrooms', 'Mushrooms'], ['cen_greenchile', 'Anaheim chile (green chile)'],
-    ['cen_ketchup', 'Ketchup'], ['cen_bacon', 'Bacon'], ['cen_guero', 'Chile g\u00fcero'], ['cen_serrano', 'Serrano chiles']].map(function (x) { return { id: x[0], name: x[1], unit: '', par: null, vendor: 'Centrico' }; });
+    ['cen_ketchup', 'Ketchup'], ['cen_bacon', 'Bacon'], ['cen_guero', 'Chile güero'], ['cen_serrano', 'Serrano chiles']].map(function (x) { return { id: x[0], name: x[1], unit: '', par: null, vendor: 'Centrico' }; });
   var FRZ = [['frz_wings', 'Wings', 'gallon bags'], ['frz_thighs', 'Chicken thighs', 'gallon bags'], ['frz_tenders', 'Chicken tenders', 'gallon bags'], ['frz_fries', 'Waffle fries', 'original bags'],
     ['frz_mozz', 'Green chile mozz sticks', 'gallon bags'], ['frz_cookie', 'Cookie dough for Dulce Vicio', 'gallon bags'], ['frz_pep', 'Pepperoni', 'original bags'], ['frz_buns', 'Sweet buns', '']].map(function (x) { return { id: x[0], name: x[1], unit: x[2], par: null, vendor: '' }; });
   function cenList() {
@@ -154,7 +220,9 @@
     if (a && Array.isArray(a.items) && a.items.length) return;
     S.invitems.areas = Object.assign({}, S.invitems.areas); S.invitems.areas.freezer = { name: 'freezer', items: FRZ.slice() };
   }
+  /* Dec 9 2026, Eric: "remove birria"; "we have our own deli containers" (they do not come from Céntrico). */
   var DROP = [[/pizza/i, 'p_friedchx', /crispy fried chicken/i], [/^proteins$/i, '*', /./]];
+  if (NEW) DROP.push([/./, 'p_birria', /^birria$/i], [/c[eé]ntrico/i, 'p_delicont', /^deli containers$/i]);
   function drop() {
     if (typeof PREP !== 'undefined') PREP.forEach(function (g) { DROP.forEach(function (d) { if (d[0].test(g[0])) g[1] = d[1] === '*' ? [] : g[1].filter(function (x) { return x[0] !== d[1] && !d[2].test(x[1]); }); }); });
     if (S.kinv && Array.isArray(S.kinv.items)) S.kinv.items = S.kinv.items.filter(function (x) { return !DROP.some(function (d) { return d[0].test(x.section || '') && (d[1] === '*' || x.id === d[1] || d[2].test(x.name || '')); }); });

@@ -7,13 +7,14 @@ window.VICIO_API = 'https://script.google.com/macros/s/AKfycbwnt4jHMTZlybdKiFQf6
    voicecount: count by voice. barsubmit: submit and lock the bar count. es23: Spanish. nightflow: the night on the clock.
    nav23, navplus, navtight, fohnav, tight, phone, job: navigation and layout. menu27, drinks27, specs, menuchange,
    menuclean, batches: menus, drink specs and batch recipes. refs: reference pages. ondeck: kitchen on-deck times.
-   bartabs: the bar and cooler counts for the Beverage Director. shotspecials: shot specials on Need to get rid of. */
+   bartabs: the bar and cooler counts for the Beverage Director. shotspecials: shot specials on Need to get rid of.
+   bohhome: the kitchen's pick-your-job home screen (preview: only where kitchen.html?new=1 was opened). */
 (function () {
-  var ALL = ['nov21', 'runicons', 'nov21c', 'barcount', 'parlock', 'bottleinfo', 'bottlepics', 'atticcount', 'bib', 'bohinv', 'orderwhole', 'voicecount', 'barsubmit', 'es23', 'nightflow', 'nav23', 'navplus', 'menu27', 'drinks27', 'phone', 'job', 'specs', 'refs', 'tight', 'navtight', 'ondeck', 'fohnav', 'menuclean', 'menuchange', 'batches', 'bartabs', 'shotspecials'];
+  var ALL = ['nov21', 'runicons', 'nov21c', 'barcount', 'parlock', 'bottleinfo', 'bottlepics', 'atticcount', 'bib', 'bohinv', 'orderwhole', 'voicecount', 'barsubmit', 'es23', 'nightflow', 'nav23', 'navplus', 'menu27', 'drinks27', 'phone', 'job', 'specs', 'refs', 'tight', 'navtight', 'ondeck', 'fohnav', 'menuclean', 'menuchange', 'batches', 'bartabs', 'shotspecials', 'bohhome'];
   /* The count on its own (foh.html?barcount: the Beverage Director's Inventory tab, the staff link, the test link) loads
      only what the count uses, so it opens faster (Dec 9 2026). These are navigation, menus and other pages it never shows. */
   var BC = /barcount/.test(location.search + location.hash);
-  var SKIP = BC ? ['runicons', 'nov21c', 'parlock', 'atticcount', 'bib', 'bohinv', 'nightflow', 'nav23', 'navplus', 'menu27', 'drinks27', 'phone', 'job', 'specs', 'refs', 'tight', 'navtight', 'ondeck', 'fohnav', 'menuchange', 'batches'] : [];
+  var SKIP = BC ? ['runicons', 'nov21c', 'parlock', 'atticcount', 'bib', 'bohinv', 'nightflow', 'nav23', 'navplus', 'menu27', 'drinks27', 'phone', 'job', 'specs', 'refs', 'tight', 'navtight', 'ondeck', 'fohnav', 'menuchange', 'batches', 'bohhome'] : [];
   /* On the count, files are re-fetched at most every 5 minutes instead of on every open. */
   var v = BC ? Math.floor(Date.now() / 3e5) : Date.now();
   ALL.forEach(function (n) { if (SKIP.indexOf(n) >= 0) return; try { var e = document.createElement('script'); e.src = n + '.js?v=' + v; e.async = false; (document.head || document.documentElement).appendChild(e); } catch (x) {} });
