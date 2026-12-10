@@ -11,11 +11,12 @@
    - Inside one: only that list or screen, under one slim bar: Home (or back to Service), the name, Search, and
      English / Español. The Vicio logo on the job's home goes back to "What's your job tonight?".
    - Manager keeps the full board as it is.
-   PREVIEW: runs only where it was switched on (foh.html?new=1 once on that device; foh.html?new=0 turns it off). */
+   ON FOR EVERY SCREEN (Eric, Dec 10 2026: "yes all screens"). foh.html?new=0 once on a device brings back the old board
+   there; foh.html?new=1 turns this back on. */
 (function () {
   if (window.__fohHome || window.VICIO_BOARD !== 'foh') return;
   window.__fohHome = true;
-  try { var m = /[?&]new=([01])/.exec(location.search); if (m) { if (m[1] === '1') localStorage.setItem('vicio_foh_new', '1'); else localStorage.removeItem('vicio_foh_new'); } if (localStorage.getItem('vicio_foh_new') !== '1') return; } catch (e) { return; }
+  try { var m = /[?&]new=([01])/.exec(location.search); if (m) localStorage.setItem('vicio_foh_new', m[1]); if (localStorage.getItem('vicio_foh_new') === '0') return; } catch (e) {}
   var IN_COLETTE = false; try { IN_COLETTE = !!(window.parent && window.parent !== window); } catch (e) { IN_COLETTE = true; }
   if (IN_COLETTE) return;
   var MQ = window.matchMedia ? window.matchMedia('(min-width: 641px)') : { matches: true };
