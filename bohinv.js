@@ -117,6 +117,7 @@
     return '<h2>What’s low?</h2><p class="status">One tap: low. Two taps: out. Three taps: back to fine.</p>' + nav + top + cards +
       (isMgr() ? '<p class="nav"><button type="button" class="btn" data-kedit="1">Edit pars and items</button></p>' : '');
   }
+  var lastTap = { id: '', t: 0 };
   document.addEventListener('click', function (e) {
     var t = e.target.closest && e.target.closest('[data-klow],[data-klowdone],[data-kedit]'); if (!t) return;
     e.preventDefault(); e.stopPropagation();
@@ -127,6 +128,9 @@
       if (!who) { who = (prompt('Your first name') || '').trim(); if (!who) return; }
       day.check = { at: Date.now(), by: who }; save('prep/' + d, { check: day.check }); render(); return;
     }
+    /* Dec 10 2026, Eric: a tap on pizza sauce went to low, off, then back on, and the sheet ended at fine. One tap can
+       arrive twice on an iPad; a second tap on the same tile within 0.7 s is ignored. */
+    var now0 = Date.now(); if (lastTap.id === t.dataset.klow && now0 - lastTap.t < 700) return; lastTap = { id: t.dataset.klow, t: now0 };
     var id = t.dataset.klow, cur = (day.low || {})[id] || '', nx = cur === '' ? 'low' : cur === 'low' ? 'out' : null;
     var par = null; try { par = parOf(id); } catch (x) {} par = par == null || par === '' || isNaN(+par) ? null : +par;
     var oh = nx === 'out' ? 0 : nx === 'low' ? (par != null ? Math.round(par * 5) / 10 : 0.5) : (par != null ? par : null);
