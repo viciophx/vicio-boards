@@ -7,6 +7,20 @@
   window.__vicioBarTabs = true;
   var ONLY = !!window.__VICIO_BARONLY || /barcount/.test(location.search + location.hash), SECS = ['sec_bar', 'sec_inv_beer'];
   var URL = location.href.split('#')[0].replace(/[^\/]*$/, '') + 'foh.html?barcount';
+  /* Staff link (Dec 9 2026, Eric: "when we copy link for staff, can that be one that the bar manager reviews? It's a blank
+     count. They pick what date they did it, and the bar manager has a way to review this."). foh.html?barcount&staff=1
+     opens a blank count with a Date counted box. Nothing goes on this week's count: entries stay on the phone, and Submit
+     sends the whole count to barsub/<id> for the Beverage Director to review on his page (use it as the week's count, or
+     delete it). */
+  var STAFF = ONLY && /[?&]staff\b/.test(location.search), staffSent = null, staffMsg = '';
+  function today() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Phoenix', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); }
+  function sdraft() { return getDraft('staff') || { c: {} }; }
+  function dpart(x) { var d = new Date(x + 'T12:00:00'); return d; }
+  function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function nextTue(x) { var d = dpart(x); d.setDate(d.getDate() + (((2 - d.getDay()) + 7) % 7 || 7)); return ymd(d); }
+  function nice(x) { var d = dpart(x); return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()] + ' ' + d.getDate(); }
+  /* On the staff count the button says Save bar count (the bar manager reviews it) and there is no Email order. */
+  function staffLabels() { if (!STAFF) return; var m = document.querySelector('.x-ssent'); if (m && staffMsg && m.textContent !== staffMsg) { m.hidden = false; m.textContent = staffMsg; } var di = document.querySelector('[data-xsdate]'); if (di && sdraft().date && di.value !== sdraft().date && document.activeElement !== di) di.value = sdraft().date; [].slice.call(document.querySelectorAll('[data-bssubmit]')).forEach(function (b) { if (/submit/i.test(b.textContent)) b.textContent = b.textContent.replace(/submit bar count/i, 'Save bar count'); }); }
   function es() { try { return localStorage.getItem('vicio_lang') === 'es'; } catch (e) { return false; } }
   function secs() { return SECS.map(function (k) { return document.querySelector('[data-fold="' + k + '"]'); }).filter(Boolean); }
   function fold() {
@@ -34,7 +48,8 @@
     });
     if (!document.querySelector('.x-only')) {
       var h = document.createElement('div'); h.className = 'x-only';
-      h.innerHTML = '<b>Vicio · Bar count</b><span>Count each section, then submit it. Pars are set by the Beverage Director.</span>';
+      h.innerHTML = STAFF ? '<b>Vicio · Bar count</b><span>Count each section, then tap Save bar count at the bottom. The bar manager reviews it before it counts.</span><label class="x-sdate">Date counted<input type="date" data-xsdate value="' + (sdraft().date || today()) + '"></label><p class="x-ssent" hidden></p>'
+        : '<b>Vicio · Bar count</b><span>Count each section, then submit it. Pars are set by the Beverage Director.</span>';
       keep[0].parentNode.insertBefore(h, keep[0]);
     }
   }
@@ -85,7 +100,7 @@
         var keep = ord.map(function (i) { return c[i]; }); c.forEach(function (x) { x.remove(); }); keep.forEach(function (x) { r.appendChild(x); }); });
     });
   }
-  function apply() { beers(); foldPhase(); coolerCols(); if (ONLY) { isolate(); hideBarBeers(); } else fold(); }
+  function apply() { beers(); foldPhase(); coolerCols(); staffLabels(); if (ONLY) { isolate(); hideBarBeers(); } else fold(); }
   /* Count now, save at the end (Dec 8 2026, Eric: "I don't want to reload the page every time we click on something. Just
      save my entry and have a submit or save button at the very bottom."). Each bottle entry stays on this device (it
      survives a reload) and nothing goes to the sheet until Save or Submit at the bottom. Submit sends every entry, then
@@ -106,6 +121,20 @@
     if (typeof save !== 'function' || save.__vdraft) return !!(save && save.__vdraft);
     var orig = save;
     var w = function (path, patch) {
+      if (STAFF && typeof path === 'string' && /^barinv\//.test(path)) {
+        if (patch && patch.c) { var sd = sdraft(); Object.keys(patch.c).forEach(function (k) { sd.c[k] = patch.c[k]; }); if (patch.who) sd.who = patch.who; sd.at = Date.now(); putDraft('staff', sd); staffSent = null; staffMsg = ''; drawBar(); }
+        if (patch && patch.done && patch.done.at) {
+          var s2 = sdraft(), id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), dd = s2.date || today();
+          saving = true; try { orig('barsub/' + id, { date: dd, who: patch.done.by || s2.who || '', c: s2.c || {}, missing: patch.done.missing || [], at: Date.now() }); } finally { saving = false; }
+          /* Dec 9 2026, Eric: "Once he saves it, the date shows to the next bar count, and it shows an empty one." After
+             Save bar count the page starts a fresh blank count dated the next Tuesday. */
+          var nx = nextTue(dd); staffSent = null; putDraft('staff', { c: {}, date: nx });
+          var di = document.querySelector('[data-xsdate]'); if (di) di.value = nx;
+          staffMsg = 'Saved. The ' + nice(dd) + ' count went to the bar manager to review. This is a fresh count for ' + nice(nx) + '.';
+          setTimeout(function () { try { render(); window.scrollTo(0, 0); } catch (x) {} }, 0);
+        }
+        return;
+      }
       if (!saving && typeof path === 'string' && /^barinv\//.test(path) && patch) {
         if (patch.c && patch.done === undefined) {
           /* the beer cooler count keeps saving as you go (it has its own Submit); only bar bottles wait for Save */
@@ -125,6 +154,7 @@
   }
   function mergeDraft() {
     if (typeof ui === 'undefined' || !ui.week || typeof S === 'undefined') return;
+    if (STAFF) { S.inv = { c: Object.assign({}, sdraft().c), done: staffSent }; return; }
     var d = getDraft('barinv/' + ui.week); if (!d || !d.c) return;
     var c = Object.assign({}, (S.inv || {}).c), ch = false;
     Object.keys(d.c).forEach(function (k) { if (c[k] !== d.c[k]) { c[k] = d.c[k]; ch = true; } });
@@ -133,6 +163,7 @@
   var bar = null;
   function drawBar() {
     if (typeof ui === 'undefined' || !ui.week) return;
+    if (STAFF) { if (!bar) { bar = document.createElement('div'); bar.className = 'x-dbar'; document.body.appendChild(bar); } var ns = Object.keys(sdraft().c || {}).length; if (!ns) { bar.hidden = true; return; } var hs = '<span><b>' + ns + ' entr' + (ns === 1 ? 'y' : 'ies') + '</b> on this phone. Save bar count at the bottom sends it to the bar manager.</span><button type="button" class="btn primary" data-xdgo>Save at the bottom ↓</button>'; if (bar._h !== hs) { bar._h = hs; bar.innerHTML = hs; } bar.hidden = false; return; }
     var sec = document.querySelector('[data-fold="sec_bar"]'), n = draftN('barinv/' + ui.week);
     var show = !!(n && sec && sec.offsetParent && sec.querySelector('details.fold[data-fold^="inv_"]:not([hidden])'));
     if (!bar) { bar = document.createElement('div'); bar.className = 'x-dbar'; document.body.appendChild(bar); }
@@ -141,6 +172,7 @@
     if (bar._h !== h) { bar._h = h; bar.innerHTML = h; } bar.hidden = false;
   }
   function addBottom() {
+    if (STAFF) return;
     var sec = document.querySelector('[data-fold="sec_bar"]'); if (!sec || typeof ui === 'undefined') return;
     var sub = sec.querySelector('.x-sub'), n = draftN('barinv/' + ui.week), el = sec.querySelector('.x-dsave');
     var html = n ? '<b>' + n + ' entr' + (n === 1 ? 'y is' : 'ies are') + ' not saved yet.</b> Save keeps them on the sheet so you or someone else can finish later. Submit saves them and locks the count.<div class="x-subrow" style="margin-top:8px"><button type="button" class="btn" data-xdsave>Save my entries</button></div>' : '';
@@ -154,17 +186,20 @@
     if (flush('barinv/' + ui.week)) { try { render(); } catch (x) {} }
     drawBar();
   }, true);
+  document.addEventListener('change', function (e) { var el = e.target; if (!STAFF || !el.dataset || el.dataset.xsdate == null) return; var sd = sdraft(); sd.date = el.value || today(); putDraft('staff', sd); });
+  window.addEventListener('beforeunload', function (e) { try { if (STAFF && Object.keys(sdraft().c || {}).length) { e.preventDefault(); e.returnValue = ''; return; } } catch (x) {} });
   window.addEventListener('beforeunload', function (e) { try { if (typeof ui !== 'undefined' && draftN('barinv/' + ui.week)) { e.preventDefault(); e.returnValue = ''; } } catch (x) {} });
 
   var st = document.createElement('style');
   st.textContent = '.x-barmoved{padding:12px 0;display:grid;gap:10px;justify-items:start}.x-barmoved p{margin:0}.x-barmoved .btn{display:inline-flex;align-items:center;min-height:48px;padding:0 18px;border-radius:12px;background:var(--cherry,#8B1E1E);color:#fff;font-weight:700;text-decoration:none}' +
     '.x-dbar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:900;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 14px;border-radius:14px;background:#2A1D08;border:1px solid #F5A524;color:#FDE7C2;box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:15px}.x-dbar span{flex:1 1 200px}.x-dbar .btn{min-height:44px}.x-dsave{margin:14px 0 4px;padding:14px 16px;border-radius:14px;border:2px solid #F5A524;background:var(--bg,#000)}.x-dsave b{font-size:16px}' +
     '.x-keep{grid-column:1/-1!important;width:auto!important;max-width:none!important;min-width:0}.x-only{grid-column:1/-1;display:grid;gap:2px;padding:14px 4px 6px}.x-only b{font-size:20px}.x-only span{opacity:.75;font-size:14px}.x-phase{margin-top:10px;border-top:1px solid var(--line,#2E2E34)}.x-phase>summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center}.x-phase>summary::-webkit-details-marker{display:none}.x-phase>summary p.grp{flex:1;margin:0}.x-phase>summary p.grp span:first-child::after{content:" \\25BE";opacity:.6}.x-phase:not([open])>summary p.grp span:first-child::after{content:" \\25B8"}' +
+    '.x-sdate{display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:600;font-size:15px}.x-sdate input{min-height:44px;font-size:16px;border-radius:10px;border:1px solid var(--line,#2E2E34);background:var(--bg,#000);color:inherit;padding:0 10px}.x-ssent{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:#123322;color:#9BE3B8;font-weight:700}body.x-staff .x-mail,body.x-staff .x-sub a[href^="mailto"],body.x-staff [data-bsreopen]{display:none!important}' +
     '.x-cool{width:100%}.x-cool th,.x-cool td{padding-left:6px;padding-right:6px}.x-cool td:first-child{width:auto}.x-cool td:nth-child(2) input{width:76px;max-width:76px;min-height:44px;font-size:17px;text-align:center}.x-cool th:nth-child(n+3),.x-cool td:nth-child(n+3){white-space:nowrap}';
   document.head.appendChild(st);
   (function start() {
     if (typeof render !== 'function' || !document.getElementById('view')) return setTimeout(start, 300);
-    wrapSave();
+    wrapSave(); if (STAFF) document.body.classList.add('x-staff');
     var r0 = render; render = function () { try { wrapSave(); mergeDraft(); } catch (e) {} var out = r0.apply(this, arguments); try { apply(); addBottom(); drawBar(); } catch (e) {} return out; };
     setInterval(function () { try { wrapSave(); apply(); addBottom(); drawBar(); } catch (e) {} }, 1000);
     apply();
