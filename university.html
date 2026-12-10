@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vicio University</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--bg:#F5F3EF;--surface:#fff;--ink:#18181B;--muted:#6B6B70;--line:#DDD8D0;--cherry:#8B1E1E;--good:#1E7A46;--bad:#B42318;--warn:#B45309}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
+#app{max-width:760px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top,0px)) 16px calc(40px + env(safe-area-inset-bottom,0px))}
+h1{font-size:28px;line-height:1.1;margin:0;text-wrap:balance}h2{font-size:21px;margin:0 0 6px;text-wrap:balance}h3{font-size:17px;margin:0}
+p{margin:0 0 10px}.sub{color:var(--muted);font-size:14.5px}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:16px}.top .sp{flex:1}
+.brand small{display:block;font-size:11.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--cherry)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:700 16px system-ui,-apple-system,sans-serif;cursor:pointer;text-decoration:none}
+.btn.primary{background:var(--cherry);border-color:var(--cherry);color:#fff}.btn.small{min-height:40px;padding:0 12px;font-size:14px}.btn[disabled]{opacity:.45;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row.end{justify-content:space-between}
+label.f{display:block;font-weight:600;font-size:14.5px;margin:0 0 12px}
+input,select{display:block;width:100%;min-height:50px;margin-top:4px;padding:0 12px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font:16px system-ui,-apple-system,sans-serif}
+:focus-visible{outline:3px solid #2563EB;outline-offset:2px}
+.pos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pos button{min-height:74px;border-radius:14px;border:2px solid var(--line);background:var(--surface);color:var(--ink);font:700 16px system-ui,-apple-system,sans-serif;cursor:pointer;padding:8px}
+.pos button small{display:block;font-weight:500;color:var(--muted);font-size:12.5px}.pos button[aria-pressed=true]{border-color:var(--cherry);background:#FBEDEC}
+.wk{display:flex;gap:14px;align-items:center}.wk .n{flex:none;width:54px;height:54px;border-radius:14px;background:var(--ink);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:20px;line-height:1}
+.wk .n small{font-size:9.5px;letter-spacing:.1em;font-weight:700;opacity:.8}.wk .t{flex:1;min-width:0}.wk.locked{opacity:.55}.wk.pass .n{background:var(--good)}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12.5px;font-weight:700;background:#EEE9E2;color:var(--muted)}.pill.good{background:#DDF3E4;color:var(--good)}.pill.bad{background:#FBE3E0;color:var(--bad)}
+.bar{height:8px;border-radius:99px;background:#E5E0D8;overflow:hidden;margin:10px 0 14px}.bar i{display:block;height:100%;background:var(--cherry);border-radius:99px}
+.slide{min-height:290px;display:flex;flex-direction:column;justify-content:center;padding:26px 20px}.slide .k{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--cherry);margin-bottom:8px}
+.slide h2{font-size:26px;line-height:1.15;margin-bottom:12px}.slide p,.slide li{font-size:18.5px;line-height:1.5}.slide ul{margin:0;padding-left:22px}.slide li{margin-bottom:8px}
+.opt{display:block;width:100%;text-align:left;min-height:56px;margin:0 0 10px;padding:12px 16px;border-radius:14px;border:2px solid var(--line);background:var(--surface);color:var(--ink);font:600 17px/1.35 system-ui,-apple-system,sans-serif;cursor:pointer}
+.opt[aria-pressed=true]{border-color:var(--cherry);background:#FBEDEC}
+.res{text-align:center;padding:30px 16px}.res .big{font-size:54px;font-weight:900;letter-spacing:.02em;line-height:1}.res.pass .big{color:var(--good)}.res.fail .big{color:var(--bad)}
+.res .sc{font-size:20px;font-weight:700;margin:8px 0 4px}
+table{width:100%;border-collapse:collapse;font-size:14.5px}th,td{text-align:left;padding:8px 6px;border-top:1px solid var(--line);vertical-align:top}th{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border-top:0}
+.chip{display:inline-block;min-width:44px;text-align:center;padding:2px 6px;border-radius:8px;font-weight:700;font-size:13px;background:#EEE9E2;color:var(--muted)}.chip.good{background:#DDF3E4;color:var(--good)}.chip.bad{background:#FBE3E0;color:var(--bad)}
+.err{color:var(--bad);font-weight:600;min-height:1.4em}
+.tw{overflow-x:auto}
+@media (prefers-reduced-motion:no-preference){.card,.opt{transition:border-color .15s,background .15s}}
+</style>
+</head>
+<body>
+<div id="app"><p class="sub">Loading…</p></div>
+<script>
+/* Vicio University (Eric, Dec 9 and 10 2026): "a training page where we segment training that we can send out a link to
+   potential people ... slides to educate them on our products, and tests so we can weed out the good and the bad people
+   right away ... week 1 through week 4 ... everything that we do per position."
+   - One link (university.html, or university.html?pos=server to land on a position). Opens with the staff PIN.
+   - Pick a position: Host / Busser, Server, Bartender, Pizza, Fryer, Sandwich, Prep, Dish. Each has weeks 1 to 4: slides,
+     then a 10 question test. 80% passes and unlocks the next week. The person sees PASS or FAIL and their score.
+   - Nothing is written twice: the slides and questions are read from the boards themselves (the FOH training tracks and
+     menu quizzes in foh.html; the station training, station quizzes and opening and closing lists in kitchen.html), so a
+     question fixed on a board is fixed here too.
+   - Every test taken is saved to the shared sheet as uni/<id> = { name, phone, pos, week, title, score, total, pct, pass,
+     at, missed, lang }. university.html?admin=1 with the manager PIN shows everyone's results. */
+(function () {
+  /* Same web app as config.js. That file is not loaded here because it also pulls in every board add-on. */
+  var API = 'https://script.google.com/macros/s/AKfycbwnt4jHMTZlybdKiFQf6crJDGCqUCR5mIZas_Atr_q2saX3d0J-oU4ldZs4_n5LBTMSMA/exec', app = document.getElementById('app'), PASS = 80, QLEN = 10;
+  var LS = { get: function (k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+  function pin() { try { return localStorage.getItem('vicio_pin') || ''; } catch (e) { return ''; } }
+  function setPin(v) { try { localStorage.setItem('vicio_pin', v); } catch (e) {} }
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var U = { lang: LS.get('vu_lang', 'en'), me: LS.get('vu_me', null), prog: LS.get('vu_prog', {}), view: 'load', role: '', D: null, wk: 0, si: 0, quiz: null, res: null, err: '', admin: /[?&]admin\b/.test(location.search), rows: null, open: '' };
+  function L(p) { if (p == null) return ''; if (typeof p === 'string') return p; return (U.lang === 'es' && p[1]) || p[0]; }
+  function T(en, es) { return U.lang === 'es' ? es : en; }
+  async function api(qs) { var r = await fetch(API + '?' + qs + '&pin=' + encodeURIComponent(pin()) + '&t=' + Date.now()); return r.json(); }
+  async function post(body) { body.pin = pin(); var r = await fetch(API, { method: 'POST', body: JSON.stringify(body) }); return r.json(); }
+
+  /* ---------- content, read from the boards ---------- */
+  function pull(src, name) {
+    var lines = src.split('\n'), i = -1; for (var k = 0; k < lines.length; k++) if (lines[k].indexOf('const ' + name + '=') === 0) { i = k; break; }
+    if (i < 0) return null; var code = lines[i].slice(('const ' + name + '=').length);
+    for (var j = i; j < i + 500 && j < lines.length; j++) { if (j > i) code += '\n' + lines[j]; try { return (new Function('return ' + code.replace(/;\s*$/, '')))(); } catch (e) {} }
+    return null;
+  }
+  function chunk(a, n) { var o = []; for (var i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; }
+  function build(k, f) {
+    var M = {}, tracks = {}; (f.TRACKS || []).forEach(function (t) { tracks[t.id] = t; });
+    function track(id) { var t = tracks[id]; if (!t) return null;
+      var slides = (t.material || []).map(function (m) { return { h: [m[0], m[2]], b: [m[1], m[3]] }; });
+      if ((t.signoff || []).length) slides.push({ k: ['On the floor, with a manager', 'En el piso, con un gerente'], h: ['Sign-offs', 'Firmas'], list: t.signoff });
+      return { slides: slides, quiz: (t.quiz || []).map(function (q) { return { q: [q.en[0], q.es && q.es[0]], o: [q.en[1], q.es && q.es[1]], key: q.key }; }) }; }
+    function menu(id) { var q = (f.QUIZZES || {})[id]; if (!q) return null;
+      return { slides: q.q.map(function (x) { return { k: [q.name, q.name], h: [x[0]], b: [x[1]] }; }), quiz: q.q.map(function (x) { return { q: [x[0]], o: [[x[1]].concat(x[2])], key: 0 }; }) }; }
+    function station(id) { var t = (k.TRAIN || {})[id], nm = ((k.STATIONS || []).filter(function (s) { return s[0] === id; })[0] || [id, id])[1]; if (!t) return null;
+      return { slides: chunk(t.lines, 3).map(function (c) { return { k: [nm, nm], h: [nm], list: c }; }), quiz: ((k.QUIZ || {})[id] || []).map(function (q, i) { var e = ((k.QUIZ_ES || {})[id] || [])[i]; return { q: [q[0], e && e[0]], o: [q[1], e && e[1]], key: q[2] }; }) }; }
+    function lists() { var s = []; chunk(k.OPENLIST || [], 5).forEach(function (c) { s.push({ k: ['Kitchen', 'Cocina'], h: ['Opening the kitchen', 'Abrir la cocina'], list: c.map(function (x) { return [x]; }) }); });
+      chunk(k.CLOSELIST || [], 5).forEach(function (c) { s.push({ k: ['Kitchen', 'Cocina'], h: ['Closing the kitchen', 'Cerrar la cocina'], list: c.map(function (x) { return [x]; }) }); }); return { slides: s, quiz: [] }; }
+    function join() { var o = { slides: [], quiz: [] }; [].slice.call(arguments).forEach(function (m) { if (m) { o.slides = o.slides.concat(m.slides); o.quiz = o.quiz.concat(m.quiz); } }); return o; }
+    function wk(title, m) { return m && m.quiz.length ? { title: title, slides: m.slides, quiz: m.quiz } : null; }
+    var welcome = ['Welcome to Vicio', 'Bienvenido a Vicio'], foodm = ['The food menu', 'El menú de comida'];
+    var P = [
+      { id: 'host', name: ['Host / Busser', 'Host / Busser'], side: 'FOH', weeks: [wk(welcome, track('mustknow')), wk(['Your shift: open, mid, close', 'Tu turno: abrir, medio, cerrar'], track('host')), wk(foodm, join(menu('pizza'), menu('apps'))), wk(['Prices and guest questions', 'Precios y preguntas de clientes'], menu('prices'))] },
+      { id: 'server', name: ['Server', 'Mesero'], side: 'FOH', weeks: [wk(welcome, track('mustknow')), wk(['Steps of service', 'Pasos de servicio'], track('server')), wk(foodm, join(menu('pizza'), menu('apps'))), wk(['Prices and the drink menu', 'Precios y el menú de bebidas'], join(menu('prices'), menu('cocktails')))] },
+      { id: 'bar', name: ['Bartender', 'Bartender'], side: 'FOH', weeks: [wk(welcome, track('mustknow')), wk(['Running the bar', 'Manejar la barra'], track('bar')), wk(['Cocktails, margs and shots', 'Cocteles, margaritas y shots'], join(menu('cocktails'), menu('shots'))), wk(['Beer, N/A and prices', 'Cerveza, sin alcohol y precios'], join(menu('beer'), menu('prices')))] }
+    ];
+    var safety = ['Food safety', 'Seguridad de alimentos'], clean = ['Clean and sanitized', 'Limpio y sanitizado'], oc = ['Open, close and the menu', 'Abrir, cerrar y el menú'];
+    [['pizza', 'Pizza', 'prep', 'pizza'], ['fryer', 'Fryer', 'prep', 'apps'], ['sandwich', 'Sandwich', 'prep', 'apps'], ['prep', 'Prep', 'dish', 'pizza'], ['dish', 'Dish', 'prep', 'apps']].forEach(function (b) {
+      var nm = ((k.STATIONS || []).filter(function (s) { return s[0] === b[0]; })[0] || [b[0], b[1]])[1];
+      P.push({ id: 'k_' + b[0], name: [nm, nm], side: 'BOH', weeks: [wk(welcome, track('mustknow')), wk(b[2] === 'prep' ? safety : clean, station(b[2])), wk(['Your station: ' + nm, 'Tu estación: ' + nm], station(b[0])), wk(oc, join(lists(), menu(b[3])))] });
+    });
+    P.forEach(function (p) { p.weeks = p.weeks.filter(Boolean); });
+    return P.filter(function (p) { return p.weeks.length; });
+  }
+  async function loadContent() {
+    var ver = ''; try { ver = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim(); } catch (e) {}
+    var c = LS.get('vu_data', null); if (c && c.ver === ver && c.v === 2 && c.k && c.f) return build(c.k, c.f);
+    var rs = await Promise.all([fetch('kitchen.html?v=' + encodeURIComponent(ver)), fetch('foh.html?v=' + encodeURIComponent(ver))]);
+    var ks = await rs[0].text(), fs = await rs[1].text(), k = {}, f = {};
+    ['STATIONS', 'QUIZ', 'QUIZ_ES', 'TRAIN', 'OPENLIST', 'CLOSELIST'].forEach(function (n) { k[n] = pull(ks, n); });
+    ['QUIZZES', 'TRACKS'].forEach(function (n) { f[n] = pull(fs, n); });
+    if (!k.QUIZ || !f.TRACKS) throw new Error('content');
+    LS.set('vu_data', { ver: ver, v: 2, k: k, f: f }); return build(k, f);
+  }
+
+  /* ---------- progress ---------- */
+  function me() { return U.me || {}; }
+  function pos() { return (U.D || []).filter(function (p) { return p.id === me().pos; })[0] || null; }
+  function pkey(w) { return (me().name || '').trim().toLowerCase() + '|' + me().pos + '|' + w; }
+  function rec(w) { return U.prog[pkey(w)] || null; }
+  function unlocked(w) { return w === 0 || !!(rec(w - 1) && rec(w - 1).pass); }
+  function shuf(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  var queue = LS.get('vu_queue', []);
+  async function flush() { var left = []; for (var i = 0; i < queue.length; i++) { try { var j = await post({ op: 'set', path: 'uni/' + queue[i].id, data: queue[i].data }); if (!j.ok) left.push(queue[i]); } catch (e) { left.push(queue[i]); } } queue = left; LS.set('vu_queue', queue); if (U.view === 'result') draw(); }
+
+  /* ---------- views ---------- */
+  function top(back) {
+    return '<div class="top">' + (back ? '<button type="button" class="btn small" data-go="' + back + '">‹ ' + T('Back', 'Atrás') + '</button>' : '<div class="brand"><small>Vicio</small><h1>University</h1></div>') + '<span class="sp"></span><button type="button" class="btn small" data-lang>' + (U.lang === 'es' ? 'English' : 'Español') + '</button></div>';
+  }
+  function vPin() {
+    return top() + '<div class="card"><h2>' + T('Team PIN', 'PIN del equipo') + '</h2><p class="sub">' + T('Vicio gave you a PIN with this link. Type it to start.', 'Vicio te dio un PIN con este enlace. Escríbelo para empezar.') + '</p><form data-form="pin"><label class="f">PIN<input name="pin" type="tel" inputmode="numeric" autocomplete="off" style="font-size:26px;letter-spacing:.2em;text-align:center"></label><p class="err" role="alert">' + esc(U.err) + '</p><button class="btn primary" style="width:100%">' + T('Continue', 'Continuar') + '</button></form></div>';
+  }
+  function posPick(cur) {
+    var by = { FOH: [], BOH: [] }; U.D.forEach(function (p) { by[p.side].push(p); });
+    return ['FOH', 'BOH'].map(function (s) { return '<p class="sub" style="margin:10px 0 6px;font-weight:700">' + (s === 'FOH' ? T('Front of house', 'Frente') : T('Kitchen', 'Cocina')) + '</p><div class="pos">' + by[s].map(function (p) { return '<button type="button" data-pos="' + p.id + '" aria-pressed="' + (cur === p.id) + '">' + esc(L(p.name)) + '<small>' + p.weeks.length + ' ' + T('weeks', 'semanas') + '</small></button>'; }).join('') + '</div>'; }).join('');
+  }
+  function vSign() {
+    var m = me();
+    return top() + '<div class="card"><h2>' + T('Who is training?', '¿Quién se está entrenando?') + '</h2><p class="sub">' + T('Use your real name. Your test results go to the managers under it.', 'Usa tu nombre real. Tus resultados llegan a los gerentes con ese nombre.') + '</p><form data-form="sign"><label class="f">' + T('First and last name', 'Nombre y apellido') + '<input name="name" autocomplete="name" value="' + esc(m.name || '') + '"></label><label class="f">' + T('Phone', 'Teléfono') + '<input name="phone" type="tel" inputmode="tel" autocomplete="tel" value="' + esc(m.phone || '') + '"></label><p style="font-weight:600;margin:0">' + T('Position', 'Puesto') + '</p>' + posPick(U.pick || m.pos || '') + '<p class="err" role="alert" style="margin-top:10px">' + esc(U.err) + '</p><button class="btn primary" style="width:100%">' + T('Start', 'Empezar') + '</button></form></div>';
+  }
+  function vHome() {
+    var p = pos(), done = p.weeks.filter(function (w, i) { return rec(i) && rec(i).pass; }).length;
+    return top() + '<div class="card"><div class="row end"><div><h2 style="margin:0">' + esc(me().name) + '</h2><span class="sub">' + esc(L(p.name)) + ' · ' + done + ' ' + T('of', 'de') + ' ' + p.weeks.length + ' ' + T('weeks passed', 'semanas aprobadas') + '</span></div><button type="button" class="btn small" data-go="sign">' + T('Change', 'Cambiar') + '</button></div><div class="bar" style="margin-bottom:0"><i style="width:' + Math.round(100 * done / p.weeks.length) + '%"></i></div></div>' +
+      (done === p.weeks.length ? '<div class="card" style="border-color:var(--good)"><h2>' + T('You finished every week.', 'Terminaste todas las semanas.') + '</h2><p class="sub" style="margin:0">' + T('Next is on the floor with a manager: they sign you off in person.', 'Lo que sigue es en el piso con un gerente: te firman en persona.') + '</p></div>' : '') +
+      p.weeks.map(function (w, i) { var r = rec(i), open = unlocked(i);
+        return '<div class="card wk' + (open ? '' : ' locked') + (r && r.pass ? ' pass' : '') + '"><div class="n"><small>' + T('WEEK', 'SEM') + '</small>' + (i + 1) + '</div><div class="t"><h3>' + esc(L(w.title)) + '</h3><span class="sub">' + w.slides.length + ' ' + T('slides', 'láminas') + ' · ' + Math.min(QLEN, w.quiz.length) + ' ' + T('questions', 'preguntas') + '</span><br>' +
+          (r ? '<span class="pill ' + (r.pass ? 'good' : 'bad') + '">' + (r.pass ? T('Passed', 'Aprobado') : T('Not passed', 'No aprobado')) + ' · ' + r.pct + '%</span>' : open ? '<span class="pill">' + T('Ready', 'Lista') + '</span>' : '<span class="pill">' + T('Pass week ', 'Aprueba la semana ') + i + T(' first', ' primero') + '</span>') + '</div>' +
+          (open ? '<button type="button" class="btn ' + (r && r.pass ? '' : 'primary') + '" data-week="' + i + '">' + (r && r.pass ? T('Review', 'Repasar') : r ? T('Try again', 'Reintentar') : T('Start', 'Empezar')) + '</button>' : '') + '</div>'; }).join('');
+  }
+  function vSlides() {
+    var w = pos().weeks[U.wk], s = w.slides[U.si], n = w.slides.length, last = U.si === n - 1;
+    return top('home') + '<p class="sub" style="margin:0">' + T('Week', 'Semana') + ' ' + (U.wk + 1) + ' · ' + esc(L(w.title)) + ' · ' + (U.si + 1) + ' / ' + n + '</p><div class="bar"><i style="width:' + Math.round(100 * (U.si + 1) / n) + '%"></i></div>' +
+      '<div class="card slide">' + (s.k ? '<div class="k">' + esc(L(s.k)) + '</div>' : '') + '<h2>' + esc(L(s.h)) + '</h2>' + (s.b ? '<p>' + esc(L(s.b)) + '</p>' : '') + (s.list ? '<ul>' + s.list.map(function (x) { return '<li>' + esc(L(x)) + '</li>'; }).join('') + '</ul>' : '') + '</div>' +
+      '<div class="row end"><button type="button" class="btn" data-slide="-1"' + (U.si ? '' : ' disabled') + '>' + T('Back', 'Atrás') + '</button>' + (last ? '<button type="button" class="btn primary" data-test>' + T('Take the test', 'Hacer el examen') + '</button>' : '<button type="button" class="btn primary" data-slide="1">' + T('Next', 'Siguiente') + '</button>') + '</div>' +
+      (last ? '' : '<p style="text-align:center;margin-top:14px"><button type="button" class="btn small" data-test>' + T('Skip to the test', 'Ir al examen') + '</button></p>');
+  }
+  function vQuiz() {
+    var w = pos().weeks[U.wk], q = U.quiz, it = q.items[q.i], src = w.quiz[it.qi], opts = (U.lang === 'es' && src.o[1]) || src.o[0];
+    return top('home') + '<p class="sub" style="margin:0">' + T('Test', 'Examen') + ' · ' + T('Week', 'Semana') + ' ' + (U.wk + 1) + ' · ' + T('Question', 'Pregunta') + ' ' + (q.i + 1) + ' / ' + q.items.length + '</p><div class="bar"><i style="width:' + Math.round(100 * q.i / q.items.length) + '%"></i></div>' +
+      '<div class="card"><h2 style="font-size:22px;margin-bottom:14px">' + esc(L(src.q)) + '</h2>' + it.o.map(function (oi) { return '<button type="button" class="opt" data-ans="' + oi + '" aria-pressed="' + (it.a === oi) + '">' + esc(opts[oi]) + '</button>'; }).join('') + '</div>' +
+      '<div class="row end"><span class="sub">' + T(PASS + '% passes', 'Se aprueba con ' + PASS + '%') + '</span><button type="button" class="btn primary" data-qnext' + (it.a == null ? ' disabled' : '') + '>' + (q.i === q.items.length - 1 ? T('Finish', 'Terminar') : T('Next', 'Siguiente')) + '</button></div>';
+  }
+  function vResult() {
+    var r = U.res, p = pos(), more = U.wk < p.weeks.length - 1;
+    return top('home') + '<div class="card res ' + (r.pass ? 'pass' : 'fail') + '"><div class="big">' + (r.pass ? T('PASS', 'APROBADO') : T('FAIL', 'NO APROBADO')) + '</div><p class="sc">' + r.score + ' ' + T('of', 'de') + ' ' + r.total + ' · ' + r.pct + '%</p><p class="sub">' + T('Week', 'Semana') + ' ' + (U.wk + 1) + ' · ' + esc(L(p.weeks[U.wk].title)) + '. ' + (r.pass ? T('Your result was sent to the managers.', 'Tu resultado se envió a los gerentes.') : T('You need ' + PASS + '%. Go through the slides again and retake it.', 'Necesitas ' + PASS + '%. Repasa las láminas y vuelve a intentarlo.')) + '</p>' + (queue.length ? '<p class="sub" style="color:var(--warn)">' + T('Not sent yet. It will send when you are back online; keep this page open.', 'Aún no se envía. Se enviará cuando vuelvas a tener conexión; deja esta página abierta.') + '</p>' : '') + '</div>' +
+      (r.missed.length ? '<div class="card"><h3 style="margin-bottom:8px">' + T('Questions you missed', 'Preguntas que fallaste') + '</h3><ul style="margin:0;padding-left:20px">' + r.missed.map(function (m) { return '<li>' + esc(m) + '</li>'; }).join('') + '</ul></div>' : '') +
+      '<div class="row end"><button type="button" class="btn" data-week="' + U.wk + '">' + T('Review the slides', 'Repasar las láminas') + '</button>' + (r.pass ? (more ? '<button type="button" class="btn primary" data-week="' + (U.wk + 1) + '">' + T('Start week ', 'Empezar semana ') + (U.wk + 2) + '</button>' : '<button type="button" class="btn primary" data-go="home">' + T('Done', 'Listo') + '</button>') : '<button type="button" class="btn primary" data-test>' + T('Retake the test', 'Repetir el examen') + '</button>') + '</div>';
+  }
+  /* ---------- manager results ---------- */
+  function vAdmin() {
+    var base = location.href.split('?')[0].split('#')[0];
+    if (U.role !== 'manager') return top() + '<div class="card"><h2>Manager results</h2><p class="sub">Type the manager PIN to see everyone’s results.</p><form data-form="mpin"><label class="f">Manager PIN<input name="pin" type="tel" inputmode="numeric" autocomplete="off"></label><p class="err" role="alert">' + esc(U.err) + '</p><button class="btn primary" style="width:100%">Open</button></form></div>';
+    if (!U.rows) return top() + '<p class="sub">Loading results…</p>';
+    var by = {}; U.rows.forEach(function (r) { var k = String(r.name || '').trim().toLowerCase() + '|' + r.pos; var p = by[k] = by[k] || { name: r.name, phone: r.phone, pos: r.pos, w: {}, last: 0, list: [] }; p.list.push(r); p.last = Math.max(p.last, r.at || 0); if (r.phone) p.phone = r.phone; var w = p.w[r.week] = p.w[r.week] || { n: 0, best: -1, pass: false, first: null }; w.n++; if (w.first == null || (r.at || 0) < w.firstAt) { w.first = r.pct; w.firstAt = r.at || 0; } if (r.pct > w.best) w.best = r.pct; if (r.pass) w.pass = true; });
+    var ppl = Object.keys(by).map(function (k) { return Object.assign({ k: k }, by[k]); }).sort(function (a, b) { return b.last - a.last; });
+    var pname = function (id) { var p = U.D.filter(function (x) { return x.id === id; })[0]; return p ? p.name[0] : id; };
+    var when = function (t) { return t ? new Date(t).toLocaleString('en-US', { timeZone: 'America/Phoenix', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; };
+    return top() + '<div class="card"><h2>Results</h2><p class="sub">Everyone who has taken a test, newest first. Each week shows the best score and how many tries; the first try is in the detail. ' + PASS + '% passes.</p>' +
+      (ppl.length ? '<div class="tw"><table><thead><tr><th>Name</th><th>Position</th><th>Wk 1</th><th>Wk 2</th><th>Wk 3</th><th>Wk 4</th><th>Last</th></tr></thead><tbody>' + ppl.map(function (p) {
+        return '<tr><td><button type="button" class="btn small" data-open="' + esc(p.k) + '">' + esc(p.name || 'No name') + '</button>' + (p.phone ? '<br><span class="sub">' + esc(p.phone) + '</span>' : '') + '</td><td>' + esc(pname(p.pos)) + '</td>' + [0, 1, 2, 3].map(function (i) { var w = p.w[i]; return '<td>' + (w ? '<span class="chip ' + (w.pass ? 'good' : 'bad') + '">' + w.best + '%</span><br><span class="sub">' + w.n + (w.n === 1 ? ' try' : ' tries') + '</span>' : '<span class="chip">–</span>') + '</td>'; }).join('') + '<td class="sub">' + esc(when(p.last)) + '</td></tr>' +
+          (U.open === p.k ? '<tr><td colspan="7">' + p.list.sort(function (a, b) { return (a.at || 0) - (b.at || 0); }).map(function (r) { return '<p style="margin:0 0 6px"><b>Week ' + (r.week + 1) + '</b> · ' + esc(r.title || '') + ' · ' + r.score + '/' + r.total + ' (' + r.pct + '%) <span class="pill ' + (r.pass ? 'good' : 'bad') + '">' + (r.pass ? 'Pass' : 'Fail') + '</span> <span class="sub">' + esc(when(r.at)) + '</span>' + ((r.missed || []).length ? '<br><span class="sub">Missed: ' + r.missed.map(esc).join(' · ') + '</span>' : '') + '</p>'; }).join('') + '</td></tr>' : ''); }).join('') + '</tbody></table></div>' : '<p class="sub">Nobody has taken a test yet.</p>') +
+      '<div class="row" style="margin-top:12px"><button type="button" class="btn small" data-refresh>Refresh</button></div></div>' +
+      '<div class="card"><h2>Links to send</h2><p class="sub">Send the link with the staff PIN. A position link opens with that position picked.</p>' + [{ id: '', name: ['Any position'] }].concat(U.D).map(function (p) { var u = base + (p.id ? '?pos=' + p.id : ''); return '<div class="row end" style="border-top:1px solid var(--line);padding:8px 0"><span><b>' + esc(p.name[0]) + '</b><br><span class="sub" style="word-break:break-all">' + esc(u) + '</span></span><button type="button" class="btn small" data-copy="' + esc(u) + '">Copy</button></div>'; }).join('') + '</div>';
+  }
+  async function loadRows() { try { var j = await api('since=0'); if (!j.ok) { U.err = 'That PIN did not work.'; U.role = ''; draw(); return; } U.role = j.role; U.rows = (j.docs || []).filter(function (d) { return d.path.indexOf('uni/') === 0 && !d.deleted && d.data && d.data.name; }).map(function (d) { return d.data; }); } catch (e) { U.rows = []; } draw(); }
+  function draw() {
+    var v = U.view, h = v === 'pin' ? vPin() : v === 'admin' ? vAdmin() : v === 'sign' ? vSign() : v === 'home' ? vHome() : v === 'slides' ? vSlides() : v === 'quiz' ? vQuiz() : v === 'result' ? vResult() : v === 'fail' ? top() + '<div class="card"><h2>' + T('Could not load the training.', 'No se pudo cargar el entrenamiento.') + '</h2><p class="sub">' + T('Check your connection and try again.', 'Revisa tu conexión e inténtalo de nuevo.') + '</p><button type="button" class="btn primary" data-reload>' + T('Try again', 'Reintentar') + '</button></div>' : '<p class="sub">' + T('Loading…', 'Cargando…') + '</p>';
+    app.innerHTML = h; document.documentElement.lang = U.lang;
+  }
+  function go(v) { U.view = v; U.err = ''; draw(); window.scrollTo(0, 0); }
+  function startQuiz() { var w = pos().weeks[U.wk]; U.quiz = { i: 0, items: shuf(w.quiz.map(function (q, i) { return i; })).slice(0, QLEN).map(function (qi) { return { qi: qi, o: shuf(w.quiz[qi].o[0].map(function (x, k) { return k; })), a: null }; }) }; go('quiz'); }
+  function finish() {
+    var w = pos().weeks[U.wk], q = U.quiz, c = 0, missed = []; q.items.forEach(function (it) { var s = w.quiz[it.qi]; if (it.a === s.key) c++; else missed.push(s.q[0]); });
+    var pct = Math.round(100 * c / q.items.length), r = { name: me().name, phone: me().phone || '', pos: me().pos, week: U.wk, title: w.title[0], score: c, total: q.items.length, pct: pct, pass: pct >= PASS, at: Date.now(), missed: missed, lang: U.lang };
+    var old = rec(U.wk); if (!old || pct > old.pct || r.pass) { U.prog[pkey(U.wk)] = { pct: Math.max(pct, old ? old.pct : 0), pass: r.pass || !!(old && old.pass), at: r.at }; LS.set('vu_prog', U.prog); }
+    U.res = { score: c, total: q.items.length, pct: pct, pass: r.pass, missed: U.lang === 'es' ? q.items.filter(function (it) { return it.a !== w.quiz[it.qi].key; }).map(function (it) { return L(w.quiz[it.qi].q); }) : missed };
+    queue.push({ id: 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), data: r }); LS.set('vu_queue', queue); go('result'); flush();
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('button,[data-go]'); if (!t) return; var d = t.dataset;
+    if (d.lang != null) { U.lang = U.lang === 'es' ? 'en' : 'es'; LS.set('vu_lang', U.lang); draw(); return; }
+    if (d.reload != null) { location.reload(); return; }
+    if (d.go) { go(d.go); return; }
+    if (d.pos) { e.preventDefault(); var f = t.closest('form'); if (f) { U.me = Object.assign({}, U.me, { name: f.elements.name.value, phone: f.elements.phone.value }); } U.pick = d.pos; draw(); return; }
+    if (d.week != null) { U.wk = +d.week; U.si = 0; go('slides'); return; }
+    if (d.slide) { U.si = Math.max(0, Math.min(pos().weeks[U.wk].slides.length - 1, U.si + (+d.slide))); draw(); window.scrollTo(0, 0); return; }
+    if (d.test != null) { startQuiz(); return; }
+    if (d.ans != null) { U.quiz.items[U.quiz.i].a = +d.ans; draw(); return; }
+    if (d.qnext != null) { if (U.quiz.items[U.quiz.i].a == null) return; if (U.quiz.i === U.quiz.items.length - 1) finish(); else { U.quiz.i++; draw(); window.scrollTo(0, 0); } return; }
+    if (d.open != null) { U.open = U.open === d.open ? '' : d.open; draw(); return; }
+    if (d.refresh != null) { U.rows = null; draw(); loadRows(); return; }
+    if (d.copy) { try { navigator.clipboard.writeText(d.copy).then(function () { t.textContent = 'Copied'; }, function () { t.textContent = 'Copy it from the left'; }); } catch (x) { t.textContent = 'Copy it from the left'; } }
+  });
+  document.addEventListener('submit', async function (e) {
+    var f = e.target, k = f.dataset.form; if (!k) return; e.preventDefault();
+    if (k === 'pin' || k === 'mpin') { var v = f.elements.pin.value.trim(); if (!v) { U.err = T('Type the PIN first.', 'Escribe el PIN primero.'); draw(); return; } var keepPin = pin(); setPin(v);
+      try { var j = await api('since=' + Date.now()); if (!j.ok || (k === 'mpin' && j.role !== 'manager')) { if (k === 'mpin' && keepPin) setPin(keepPin); U.err = k === 'mpin' ? 'That is not the manager PIN.' : T('That PIN didn’t work. Try again.', 'Ese PIN no funcionó. Inténtalo de nuevo.'); draw(); return; } U.role = j.role; } catch (x) { U.err = T('No connection. Try again.', 'Sin conexión. Inténtalo de nuevo.'); draw(); return; }
+      U.err = ''; if (k === 'mpin') { U.rows = null; draw(); loadRows(); } else start(); return; }
+    if (k === 'sign') { var name = f.elements.name.value.trim().replace(/\s+/g, ' '), ph = f.elements.phone.value.trim(), p = U.pick || me().pos;
+      if (name.split(' ').length < 2) { U.me = Object.assign({}, U.me, { name: name, phone: ph }); U.err = T('Type your first and last name.', 'Escribe tu nombre y apellido.'); draw(); return; }
+      if (!p) { U.me = Object.assign({}, U.me, { name: name, phone: ph }); U.err = T('Pick a position.', 'Elige un puesto.'); draw(); return; }
+      U.me = { name: name, phone: ph, pos: p }; LS.set('vu_me', U.me); go('home'); }
+  });
+  async function start() {
+    U.view = 'load'; draw();
+    try { U.D = await loadContent(); } catch (e) { U.view = 'fail'; draw(); return; }
+    if (U.admin) { U.view = 'admin'; draw(); if (U.role === 'manager') loadRows(); return; }
+    var qp = (/[?&]pos=([a-z_]+)/.exec(location.search) || [])[1]; if (qp && U.D.some(function (p) { return p.id === qp; }) && !(U.me && U.me.pos)) U.pick = qp;
+    if (U.me && U.me.name && pos()) go('home'); else go('sign');
+    if (queue.length) flush();
+  }
+  (async function () {
+    if (!pin()) { U.view = 'pin'; draw(); return; }
+    try { var j = await api('since=' + Date.now()); if (!j.ok) { U.view = 'pin'; U.err = ''; draw(); return; } U.role = j.role; } catch (e) {}
+    start();
+  })();
+  window.addEventListener('online', function () { if (queue.length) flush(); });
+})();
+</script>
+</body>
+</html>
