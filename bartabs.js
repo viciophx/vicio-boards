@@ -15,7 +15,7 @@
   /* Test link (Dec 9 2026, Eric: "copy test link ... not save anywhere where it disrupts what we're doing"): ?barcount&test=1
      is the same blank count for practice. Nothing it does is sent to the sheet, not even on Save. */
   var TEST = ONLY && /[?&]test\b/.test(location.search), SKEY = TEST ? 'test' : 'staff';
-  var STAFF = ONLY && (TEST || /[?&]staff\b/.test(location.search)), staffSent = null, staffMsg = '';
+  var STAFF = ONLY && (TEST || /[?&]staff\b/.test(location.search)), staffSent = null, staffMsg = '', msgAt = 0;
   function today() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Phoenix', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); }
   function sdraft() { return getDraft(SKEY) || { c: {} }; }
   function dpart(x) { var d = new Date(x + 'T12:00:00'); return d; }
@@ -144,7 +144,7 @@
     var w = function (path, patch) {
       if (TEST && !(typeof path === 'string' && /^barinv\//.test(path))) return;
       if (STAFF && typeof path === 'string' && /^barinv\//.test(path)) {
-        if (patch && patch.c) { var sd = sdraft(); Object.keys(patch.c).forEach(function (k) { sd.c[k] = patch.c[k]; }); if (patch.who) sd.who = patch.who; sd.at = Date.now(); putDraft(SKEY, sd); staffSent = null; staffMsg = ''; drawBar(); }
+        if (patch && patch.c) { var sd = sdraft(); Object.keys(patch.c).forEach(function (k) { sd.c[k] = patch.c[k]; }); if (patch.who) sd.who = patch.who; sd.at = Date.now(); putDraft(SKEY, sd); staffSent = null; if (Date.now() - msgAt > 3000) staffMsg = ''; drawBar(); }
         if (patch && patch.done && patch.done.at) {
           var s2 = sdraft(), id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), dd = s2.date || today();
           if (!TEST) { saving = true; try { orig('barsub/' + id, { date: dd, who: patch.done.by || s2.who || '', c: s2.c || {}, missing: patch.done.missing || [], at: Date.now() }); } finally { saving = false; } }
@@ -152,7 +152,7 @@
              Save bar count the page starts a fresh blank count dated the next Tuesday. */
           var nx = nextTue(dd); staffSent = null; putDraft(SKEY, { c: {}, date: nx });
           var di = document.querySelector('[data-xsdate]'); if (di) di.value = nx;
-          staffMsg = TEST ? 'Practice count done. Nothing was saved or sent. Here is a fresh one to try again.' : 'Saved. The ' + nice(dd) + ' count went to the bar manager to review. This is a fresh count for ' + nice(nx) + '.';
+          msgAt = Date.now(); staffMsg = TEST ? 'Practice count done. Nothing was saved or sent. Here is a fresh one to try again.' : 'Saved. The ' + nice(dd) + ' count went to the bar manager to review. This is a fresh count for ' + nice(nx) + '.';
           setTimeout(function () { try { render(); window.scrollTo(0, 0); } catch (x) {} }, 0);
         }
         return;
