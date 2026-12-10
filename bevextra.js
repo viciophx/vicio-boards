@@ -102,6 +102,16 @@
         '<div class="row" style="margin-top:8px"><button type="button" class="btn small" data-xocopy="' + esc(text) + '">Copy order</button><button type="button" class="btn small primary" data-xomark="' + esc(v) + '">' + (o ? 'Mark ordered again' : 'Mark ordered') + '</button></div></div>'; }).join('');
   }
 
+  /* Bottles with no distributor (Dec 9 2026): pick one right on the Order tab; it saves to the bottle and the order sorts
+     under that distributor from then on. */
+  var openNv = false;
+  function vendList() { var o = {}; items().forEach(function (i) { var v = vendorOf(i); if (v !== 'No distributor set') o[v] = 1; }); Object.keys(INVPRICE).forEach(function (k) { var v = vendorOf({ id: k }); if (v !== 'No distributor set') o[v] = 1; }); return Object.keys(o).sort(); }
+  function noVendHtml() {
+    var miss = items().filter(function (i) { return !isBatch(i) && !isRid(i) && vendorOf(i) === 'No distributor set'; }); if (!miss.length) return '';
+    var vl = vendList();
+    return '<details class="xp-g" data-xnvfold' + (openNv ? ' open' : '') + '><summary><b>' + miss.length + ' bottle' + (miss.length > 1 ? 's have' : ' has') + ' no distributor</b><span class="sub">tap to set</span></summary><p class="sub">Pick who each one is ordered from, or type a new distributor. It saves right away.</p>' +
+      miss.map(function (i) { return '<div class="xv-row"><span>' + esc(i.name) + '</span><select data-xvset="' + esc(i.id) + '" aria-label="Distributor for ' + esc(i.name) + '"><option value="">Pick</option>' + vl.map(function (v) { return '<option>' + esc(v) + '</option>'; }).join('') + '</select><input data-xvset="' + esc(i.id) + '" placeholder="or type" style="width:86px;flex:none" aria-label="Type a distributor for ' + esc(i.name) + '"></div>'; }).join('') + '</details>';
+  }
   /* Order tab (Dec 9 2026, Eric: "a tab that shows what we need to order, so he has a clear view to verify ... that the
      count was correct, and he can submit the order"). On top: which count it comes from (week, who submitted it, how many
      lines) with the whole count one tap away. Then the order by distributor; each has Email the order and Submit order. */
@@ -109,8 +119,8 @@
   function orderTabHtml() {
     var w = cwk(), inv = get('foh_barinv/' + w) || {}, n = Object.keys(inv.c || {}).filter(function (k) { return inv.c[k] != null && inv.c[k] !== ''; }).length, dn = inv.done && inv.done.at ? inv.done : null;
     var h = '<div class="card"><b>From the count for the week of ' + esc(fmt(add(w, 1))) + '</b><br><span class="sub">' + (n ? n + ' lines counted' : 'Not counted yet') + (dn ? ' · submitted by ' + esc(dn.by || 'someone') + ', ' + esc(new Date(dn.at).toLocaleString('en-US', { timeZone: 'America/Phoenix', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : (n ? ' · not submitted yet' : '')) + '</span>' +
-      (n ? '<div class="row" style="margin-top:8px"><button type="button" class="btn small" data-xsubview="o' + w + '">' + (subOpen['o' + w] ? 'Hide the count' : 'Check the count') + '</button></div>' + (subOpen['o' + w] ? countTable(inv.c) : '') : '') + '</div>';
-    return h + orderHtml().replace(/data-xomark="([^"]*)">(Mark ordered again|Mark ordered)<\/button>/g, function (m, v, t) {
+      (n ? '<div class="row" style="margin-top:8px"><button type="button" class="btn small" data-xsubview="o' + w + '">' + (subOpen['o' + w] ? 'Hide the count' : 'Check the count') + '</button></div>' + (subOpen['o' + w] ? countTable(inv.c, null, w) : '') : '') + '</div>';
+    return h + noVendHtml() + orderHtml().replace(/data-xomark="([^"]*)">(Mark ordered again|Mark ordered)<\/button>/g, function (m, v, t) {
       var vd = v.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>'), txt = orderText(vd);
       return 'data-xomark="' + v + '">' + (t === 'Mark ordered' ? 'Submit order' : 'Submit again') + '</button><a class="btn small" href="mailto:' + ORDER_TO + '?subject=' + encodeURIComponent('Vicio bar order, ' + vd + ', week of ' + fmt(add(w, 1))) + '&body=' + encodeURIComponent(txt) + '">Email the order</a>';
     });
@@ -158,27 +168,32 @@
   var satDone = false;
   function satFix() { if (satDone) return; var c = get('foh_config/bevtasks'); if (c === undefined && !B.cache['foh_config/barlist']) return; satDone = true; c = c || {}; if (c.sat1 || (c.off || {}).s2) return; A.save('update', 'foh_config/bevtasks', { off: { s2: true }, sat1: true }); }
 
-  /* ---------- Inventory page: Bar count, Beer cooler, Batch count (Dec 8 2026) ----------
-     Eric: "Under inventory, we want to have our bottle count or our bar count, and we also want to have our beer cooler
-     count, and we also want to have our batching count all under that same inventory page." The Count tab is now
-     Inventory, with three tabs at the top. Bar count and Beer cooler show that part of the count (the same staff link);
-     Batch count is the full bottles of each house batch. Bottle list (add, rename, move, remove bottles) jumps straight to
-     the list. Order, deliveries and the bottle list stay below the count too. */
+  /* ---------- Inventory page (Dec 8 and 9 2026) ----------
+     Four tabs: Bar count and Beer cooler (that part of the count), Order, Past counts. The batch count is on the Batches
+     page. Edit list in the header opens the bottle list (add, rename, move, remove bottles, pars). */
+  /* Progress on the count (Dec 9 2026): lines counted out of every line on the list, including entries still waiting on
+     this phone for Save. */
+  function prog(w, iv) {
+    var c = Object.assign({}, (iv && iv.c) || {}); try { var d = JSON.parse(localStorage.getItem('vicio_bardraft:barinv/' + w) || 'null'); if (d && d.c) Object.assign(c, d.c); } catch (x) {}
+    var all = items().filter(function (i) { return !isBatch(i); }), n = all.filter(function (i) { return val({ c: c }, i) != null; }).length;
+    return n ? n + ' of ' + all.length + ' counted' : 'Not started';
+  }
   var vwk = '';
   document.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('[data-xwk]'); if (!t) return; e.preventDefault(); var n = +t.dataset.xwk; vwk = n ? add(vwk || cwk(), n) : cwk(); draw(); });
   function weekViewHtml() {
     var d = get('foh_barinv/' + vwk) || {}, has = d.c && Object.keys(d.c).length;
     if (vwk > cwk()) return '<p class="sub">This week hasn’t come yet. Type a name above to assign who counts it.</p>';
-    return has ? '<p class="sub">The count for this week, to read. Under par shows in orange.</p>' + countTable(d.c) : '<p class="sub">No count was filled out this week.</p>';
+    return has ? '<p class="sub">The count for this week, to read. Under par shows in orange.</p>' + countTable(d.c, null, vwk) : '<p class="sub">No count was filled out this week.</p>';
   }
   var inv = 'bar'; try { inv = localStorage.getItem('vicio_bev_inv') || 'bar'; } catch (x) {}
   function invTabs(on) {
     var nb = document.querySelector('.nav button[data-tab="count"]');
     if (nb && !nb.dataset.xinv) { nb.dataset.xinv = '1'; [].slice.call(nb.childNodes).forEach(function (n) { if (n.nodeType === 3 && /count/i.test(n.textContent)) n.textContent = 'Inventory'; }); }
+    if (inv === 'batch') inv = 'bar';
     var xc = document.getElementById('xcount'); if (!xc || !on) return;
     var fr = xc.querySelector('iframe'), st = xc.querySelector('.xi-tabs');
     if (!st) { st = document.createElement('div'); st.className = 'xi-tabs'; st.setAttribute('role', 'tablist'); xc.insertBefore(st, xc.firstChild); }
-    var h = [['bar', 'Bar count'], ['beer', 'Beer cooler'], ['batch', 'Batch count'], ['order', 'Order'], ['list', 'Bottle list'], ['review', 'Past counts' + (newSubs() ? ' (' + newSubs() + ' new)' : '')]].map(function (t) { return '<button type="button" role="tab" data-xinv="' + t[0] + '" aria-selected="' + (inv === t[0]) + '">' + t[1] + '</button>'; }).join('');
+    var h = [['bar', 'Bar count'], ['beer', 'Beer cooler'], ['order', 'Order'], ['review', 'Past counts' + (newSubs() ? ' (' + newSubs() + ' new)' : '')]].map(function (t) { return '<button type="button" role="tab" data-xinv="' + t[0] + '" aria-selected="' + (inv === t[0]) + '">' + t[1] + '</button>'; }).join('');
     if (st._h !== h) { st._h = h; st.innerHTML = h; }
     /* One header row (Dec 9 2026, Eric: "it needs to be clear what week he's doing ... the ability to assign somebody the
        next week ... copy link for staff and full screen takes up too much space"): title, the week and count day, where the
@@ -186,12 +201,13 @@
     var sh = xc.querySelector('.xs-share'), hd = xc.querySelector('.xi-head');
     if (!hd) { hd = document.createElement('div'); hd.className = 'xi-head'; hd.innerHTML = '<div class="xi-top"><span class="xi-info"></span><span class="xi-act"></span></div><label class="xi-asg"><span></span><input list="xstaff" placeholder="Assign someone" data-xasg aria-label="Who counts next week"><datalist id="xstaff"></datalist></label><span class="xs-link" hidden></span>'; xc.insertBefore(hd, xc.firstChild); }
     if (sh) { var cb = sh.querySelector('[data-xscopy]'), fs = sh.querySelector('a.btn'), act = hd.querySelector('.xi-act'); if (cb) { cb.textContent = 'Copy staff link'; act.appendChild(cb); } if (fs) act.appendChild(fs); sh.style.display = 'none'; }
+    if (!hd.querySelector('[data-xinv="list"]')) { var eb = document.createElement('button'); eb.type = 'button'; eb.className = 'btn small'; eb.dataset.xinv = 'list'; eb.textContent = 'Edit list'; hd.querySelector('.xi-act').appendChild(eb); }
     /* Weeks are named by their Monday, with arrows to go back through filled-out weeks and ahead to assign future ones
        (Eric, Dec 9 2026). This week shows the live count; a past week shows its count to read; a future week takes a name. */
     if (!vwk) vwk = cwk(); var off = vwk !== cwk(), fut = vwk > cwk();
     document.body.classList.toggle('xi-off', off); st.style.display = off ? 'none' : ''; if (fr && off) fr.hidden = true;
     var w = vwk, nw = off ? vwk : add(w, 7), iv = get('foh_barinv/' + w) || {}, nl = Object.keys(iv.c || {}).filter(function (k) { return iv.c[k] != null && iv.c[k] !== ''; }).length, dn = iv.done && iv.done.at ? iv.done : null, asg = ((get('foh_config/barassign') || {}).w) || {};
-    var info = '<b>Bar inventory</b><span class="xi-wk"><button type="button" data-xwk="-7" aria-label="Previous week">‹</button><span>Week of ' + esc(fmt(add(w, 1))) + (off ? '' : ' · this week') + '</span><button type="button" data-xwk="7" aria-label="Next week">›</button>' + (off ? '<button type="button" class="xi-now" data-xwk="0">This week</button>' : '') + '</span><span class="sub">' + (fut && !nl ? 'Not counted yet' : dn ? 'Submitted by ' + esc(dn.by || 'someone') : nl ? nl + ' lines in, not submitted' : 'Not started') + (asg[w] && asg[w].who ? ' · assigned to <b>' + esc(asg[w].who) + '</b>' : '') + '</span>';
+    var info = '<b>Bar inventory</b><span class="xi-wk"><button type="button" data-xwk="-7" aria-label="Previous week">‹</button><span>Week of ' + esc(fmt(add(w, 1))) + (off ? '' : ' · this week') + '</span><button type="button" data-xwk="7" aria-label="Next week">›</button>' + (off ? '<button type="button" class="xi-now" data-xwk="0">This week</button>' : '') + '</span><span class="sub">' + (fut && !nl ? 'Not counted yet' : dn ? 'Submitted by ' + esc(dn.by || 'someone') + ' · ' + prog(w, iv) : off ? (nl ? nl + ' lines, not submitted' : 'Not started') : prog(w, iv) + (nl ? ', not submitted' : '')) + (asg[w] && asg[w].who ? ' · assigned to <b>' + esc(asg[w].who) + '</b>' : '') + '</span>';
     var ie = hd.querySelector('.xi-info'); if (ie._h !== info) { ie._h = info; ie.innerHTML = info; }
     var ai0, lab = hd.querySelector('.xi-asg span'), lt = off ? 'Who counts this week:' : 'Next week (' + fmt(add(nw, 1)) + '):'; hd.querySelector('.xi-asg').style.display = off && !fut ? 'none' : ''; ai0 = hd.querySelector('[data-xasg]'); ai0.dataset.wk = nw; if (lab.textContent !== lt) lab.textContent = lt;
     var ai = hd.querySelector('[data-xasg]'), av = (asg[nw] && asg[nw].who) || ''; if (document.activeElement !== ai && ai.value !== av) ai.value = av;
@@ -201,7 +217,7 @@
       try { var d = fr.contentDocument; if (d && d.body) { if (d.body.dataset.xinv !== inv) d.body.dataset.xinv = inv;
         if (!d.getElementById('xinv-css')) { var c = d.createElement('style'); c.id = 'xinv-css'; c.textContent = 'body[data-xinv=bar] [data-fold="sec_inv_beer"]{display:none!important}body[data-xinv=beer] [data-fold="sec_bar"],body[data-xinv=beer] .x-dbar{display:none!important}'; d.head.appendChild(c); } } } catch (x) {} }
   }
-  document.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('[data-xinv]'); if (!t || !t.closest('.xi-tabs')) return; e.preventDefault(); inv = t.dataset.xinv; try { localStorage.setItem('vicio_bev_inv', inv); } catch (x) {} draw(); var fr = document.querySelector('#xcount iframe'); try { fr && fr.contentWindow.scrollTo(0, 0); } catch (x) {} });
+  document.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('[data-xinv]'); if (!t || !t.closest('.xi-tabs,.xi-act')) return; e.preventDefault(); inv = t.dataset.xinv; try { localStorage.setItem('vicio_bev_inv', inv); } catch (x) {} draw(); var fr = document.querySelector('#xcount iframe'); try { fr && fr.contentWindow.scrollTo(0, 0); } catch (x) {} });
 
   /* ---------- Staff counts: review counts sent from the staff link (Dec 9 2026) ----------
      Eric: "when we copy link for staff, can that be one that the bar manager reviews? It's a blank count. They pick what
@@ -214,11 +230,24 @@
   function missN(x) { return typeof x.missing === 'number' ? x.missing : (x.missing || []).length; }
   function newSubs() { return subs().filter(function (x) { return !x.used; }).length; }
   function sundayOf(s) { return add(s, -dt(s).getDay()); }
-  function countTable(c, cur) {
-    var by = {}; items().forEach(function (i) { (by[i.group] = by[i.group] || []).push(i); });
+  /* Lines to double-check (Dec 9 2026): against the week before, a bottle that went UP with no delivery logged, or a bottle
+     that dropped by more than one. Cooler items (pieces) only flag when they go up. */
+  function flagOf(i, v, wk) {
+    if (!wk || v == null) return ''; var prev = val(get('foh_barinv/' + add(wk, -7)) || {}, i); if (prev == null) return '';
+    var from = add(wk, -7), got = recvs().some(function (r) { return r.date >= from && r.lines && [i.id].concat(i.was || []).some(function (k) { return r.lines[k]; }); });
+    if (v > prev + 0.05 && !got) return 'Up from ' + prev + ', no delivery logged';
+    if (!isBeer(i) && prev - v > 1) return 'Down ' + Math.round((prev - v) * 10) / 10 + ' from ' + prev;
+    return '';
+  }
+  function countTable(c, cur, wk) {
+    var by = {}, nf = 0; items().forEach(function (i) { (by[i.group] = by[i.group] || []).push(i); if (flagOf(i, val({ c: c }, i), wk)) nf++; });
+    if (wk) return '<p class="xr-sum' + (nf ? ' bad' : '') + '">' + (nf ? nf + ' line' + (nf > 1 ? 's' : '') + ' to double-check, marked below.' : (get('foh_barinv/' + add(wk, -7)) ? 'Nothing looks off against the week before.' : 'No count the week before to compare with.')) + '</p>' + countTable0(c, cur, wk, by);
+    return countTable0(c, cur, wk, by);
+  }
+  function countTable0(c, cur, wk, by) {
     return '<div class="xr-tbl"><div class="xr-r xr-h"><span>Item</span><span>Count</span><span>Par</span><span>' + (cur ? 'On the week' : '') + '</span></div>' + Object.keys(by).map(function (gname) {
       var r = by[gname].filter(function (i) { return val({ c: c }, i) != null; }); if (!r.length) return '';
-      return '<p class="sub" style="margin:8px 0 2px;font-weight:700">' + esc(gname) + '</p>' + r.map(function (i) { var v = val({ c: c }, i), p = par(i), w = cur ? val({ c: cur }, i) : null; return '<div class="xr-r"><span>' + esc(i.name) + '</span><b' + (p != null && v < p ? ' style="color:var(--warn)"' : '') + '>' + v + '</b><span>' + (p == null ? '–' : p) + '</span><span>' + (cur ? (w == null ? '–' : w) : '') + '</span></div>'; }).join(''); }).join('') + '</div>';
+      return '<p class="sub" style="margin:8px 0 2px;font-weight:700">' + esc(gname) + '</p>' + r.map(function (i) { var v = val({ c: c }, i), p = par(i), w = cur ? val({ c: cur }, i) : null; var fl = flagOf(i, v, wk); return '<div class="xr-r' + (fl ? ' xr-flag' : '') + '"><span>' + esc(i.name) + (fl ? '<small>⚠ ' + esc(fl) + '</small>' : '') + '</span><b' + (p != null && v < p ? ' style="color:var(--warn)"' : '') + '>' + v + '</b><span>' + (p == null ? '–' : p) + '</span><span>' + (cur ? (w == null ? '–' : w) : '') + '</span></div>'; }).join(''); }).join('') + '</div>';
   }
   /* Every past weekly count (Dec 9 2026, Eric: "how should he be able to look through all the previous bar counts?"):
      one line per week, newest first, with who submitted it; See the count opens every line next to its par. */
@@ -228,7 +257,7 @@
     if (!wks.length) return h + '<p class="sub">No counts yet.</p>';
     return h + wks.map(function (k) { var w = k.slice(11), d = B.cache[k], n = Object.keys(d.c).filter(function (x) { return d.c[x] != null && d.c[x] !== ''; }).length, dn = d.done && d.done.at ? d.done : null, key = 'w' + w;
       return '<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start"><span><b>Week of ' + esc(fmt(add(w, 1))) + '</b><br><span class="sub">' + n + ' lines' + (dn ? ' · submitted by ' + esc(dn.by || 'someone') + ', ' + esc(new Date(dn.at).toLocaleString('en-US', { timeZone: 'America/Phoenix', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : '') + '</span></span>' + (dn ? '<span class="pill good">Submitted</span>' : '<span class="pill">Open</span>') + '</div>' +
-        (subOpen[key] ? countTable(d.c) : '') + '<div class="row" style="margin-top:8px"><button type="button" class="btn small" data-xsubview="' + key + '">' + (subOpen[key] ? 'Hide the count' : 'See the count') + '</button></div></div>'; }).join('');
+        (subOpen[key] ? countTable(d.c, null, w) : '') + '<div class="row" style="margin-top:8px"><button type="button" class="btn small" data-xsubview="' + key + '">' + (subOpen[key] ? 'Hide the count' : 'See the count') + '</button></div></div>'; }).join('');
   }
   function reviewHtml() { return staffHtml() + historyHtml(); }
   function staffHtml() {
@@ -237,7 +266,7 @@
     if (!list.length) return h + '<p class="sub">No staff counts waiting.</p>';
     return h + list.map(function (x) {
       var wk = sundayOf(x.date || today()), cur = (get('foh_barinv/' + wk) || {}).c || {}, n = Object.keys(x.c).filter(function (k) { return x.c[k] !== '' && x.c[k] != null; }).length;
-      var rows = subOpen[x.id] ? countTable(x.c, cur) : '';
+      var rows = subOpen[x.id] ? countTable(x.c, cur, wk) : '';
       return '<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start"><span><b>' + esc(fmt(x.date || today())) + '</b> · ' + esc(x.who || 'No name') + '<br><span class="sub">' + n + ' lines counted' + (missN(x) ? ', ' + missN(x) + ' left blank' : '') + ' · sent ' + esc(new Date(x.at).toLocaleString('en-US', { timeZone: 'America/Phoenix', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '</span></span>' + (x.used ? '<span class="pill good">Used for week of ' + esc(fmt(add(x.used.wk, 1))) + '</span>' : '<span class="pill warn">To review</span>') + '</div>' + rows +
         '<div class="row" style="margin-top:8px;flex-wrap:wrap"><button type="button" class="btn small" data-xsubview="' + esc(x.id) + '">' + (subOpen[x.id] ? 'Hide the count' : 'See the count') + '</button><button type="button" class="btn small primary" data-xsubuse="' + esc(x.id) + '">' + (x.used ? 'Use it again' : 'Use as the count for week of ' + esc(fmt(add(wk, 1)))) + '</button><button type="button" class="btn small danger" data-xsubdel="' + esc(x.id) + '">Delete</button></div></div>'; }).join('');
   }
@@ -271,7 +300,7 @@
     place('weekview', tab === 'count' && vwk && vwk !== cwk() ? document.querySelector('#xcount .xi-head') : null, weekViewHtml);
     place('review', tab === 'count' && vwk === cwk() && inv === 'review' ? strip : null, reviewHtml);
     place('order', tab === 'count' && vwk === cwk() && inv === 'order' ? strip : null, orderTabHtml);
-    place('batchcount', tab === 'count' && vwk === cwk() && inv === 'batch' ? strip : null, function () { return batchesHtml() || '<p class="sub">No house batches on the batch plan yet.</p>'; });
+    place('batchcount', tab === 'batch' ? document.querySelector('.xp-box[data-xptab="batch"]') : null, function () { return batchesHtml() || '<p class="sub">No house batches on the batch plan yet.</p>'; });
     place('count', tab === 'count' && vwk === cwk() && !/^(order|review)$/.test(inv) ? countBox : null, function () { return recvHtml() + sizesHtml(); });
     place('menu', tab === 'menu' ? app : null, costHtml);
   }
@@ -279,7 +308,7 @@
   setInterval(function () { if (!document.hidden) draw(); }, 4000);
 
   /* ---------- actions ---------- */
-  document.addEventListener('toggle', function (e) { var d = e.target; if (d && d.dataset && d.dataset.xszfold != null) openSz = d.open; }, true);
+  document.addEventListener('toggle', function (e) { var d = e.target; if (d && d.dataset && d.dataset.xszfold != null) openSz = d.open; if (d && d.dataset && d.dataset.xnvfold != null) openNv = d.open; }, true);
   document.addEventListener('click', function (e) {
     var t = e.target.closest && e.target.closest('[data-xddel],[data-xocopy],[data-xomark],[data-xrnew],[data-xrline],[data-xrcancel],[data-xrdel],[data-xct]'); if (!t) return; e.preventDefault(); var d = t.dataset;
     if (d.xddel) { var id = d.xddel, it = specItem(id) || {}; if (!armed('d' + id, t, 'Tap again to delete ' + (it.name || 'it'))) return; var o = { items: {}, at: Date.now(), by: A.who() }; o.items[id] = /^b_/.test(id) ? null : { deleted: true, off: true }; A.save('update', 'foh_config/specs', o); var x = document.querySelector('.sheet [data-act="close"]'); x && x.click(); A.toast((it.name || 'Drink') + ' deleted'); return; }
@@ -297,6 +326,7 @@
   document.addEventListener('change', function (e) {
     var el = e.target, d = el.dataset || {}, o;
     if (d.xasg != null) { var aw = el.dataset.wk || add(cwk(), 7), ao = { w: {} }; ao.w[aw] = { who: el.value.trim(), at: Date.now(), by: A.who() }; A.save('update', 'foh_config/barassign', ao); A.toast(el.value.trim() ? el.value.trim() + ' has the count for the week of ' + fmt(add(aw, 1)) : 'Nobody assigned'); return; }
+    if (d.xvset) { var vv = el.value.trim(); if (!vv) return; var vg = groups(), hit = null; vg.forEach(function (g) { g.items.forEach(function (it) { if (it.id === d.xvset) hit = it; }); }); if (!hit) return; hit.vendor = vv; saveList(vg); A.toast(hit.name + ': ' + vv); return; }
     if (d.xrp != null) { var r2 = num(el.value); A.save('update', 'foh_config/bar', { reorder: r2 == null ? 0.75 : r2 }); A.toast('Reorder point saved'); return; }
     if (d.xbon) { o = { on: {} }; o.on[d.xbon] = el.value === '' ? null : +el.value; A.save('update', 'foh_batchlog/' + cwk(), o); return; }
     if (d.xsz || d.xven) { var p = (d.xsz || d.xven).split(':'), g = groups(), it = g[+p[0]] && g[+p[0]].items[+p[1]]; if (!it) return; var v = el.value.trim(); if (d.xsz) { if (v) it.size = v; else delete it.size; } else { if (v) it.vendor = v; else delete it.vendor; } saveList(g); return; }
@@ -314,7 +344,7 @@
   });
 
   var st = document.createElement('style');
-  st.textContent = '.xi-head{margin:2px 0 6px}.xi-top{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap}.xi-info{display:contents}.xi-info>b{font-size:17px;flex:1;order:0}.xi-act{order:1}.xi-top .xi-wk{order:2;flex:1 1 100%}.xi-wk>span{flex:1;text-align:center;white-space:nowrap}.xi-top .sub{order:3;flex:1 1 100%}.xi-act a.btn{color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:10px;background:var(--surface)}.xi-wk{font-weight:700;color:var(--cherry);font-size:15px;display:flex;align-items:center;gap:6px;margin:2px 0}.xi-wk button{min-width:38px;height:36px;border-radius:9px;border:1px solid var(--line);background:var(--surface);font-size:20px;font-weight:700;color:var(--ink)}.xi-wk .xi-now{font-size:12.5px;padding:0 8px}body.xi-off .xp-box[data-xptab="count"]{display:none}.xi-act{display:flex;gap:6px;flex:none}.xi-act .btn{min-height:40px;padding:0 10px;font-size:13px;display:inline-flex;align-items:center}.xi-asg{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13.5px;color:var(--muted)}.xi-asg input{flex:1;min-width:0;min-height:40px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:6px 10px;font-size:15px;color:var(--ink)}.xs-link{display:block;font-size:12.5px;word-break:break-all;color:var(--muted);margin-top:4px}.xs-link[hidden]{display:none}.xr-tbl{margin-top:8px}.xr-r{display:grid;grid-template-columns:1fr 54px 44px 74px;gap:6px;padding:5px 0;border-top:1px solid var(--line);font-size:14px;align-items:center}.xr-r>*:not(:first-child){text-align:center}.xr-h{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;border-top:0}.xi-tabs{display:flex;gap:6px;margin:4px 0 10px;position:sticky;top:calc(52px + env(safe-area-inset-top,0px));z-index:12;background:var(--bg);padding:6px 0}.xi-tabs{flex-wrap:wrap}.xi-tabs button{flex:1 1 30%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:700;font-size:14.5px}.xi-tabs button[aria-selected=true]{background:var(--cherry);border-color:var(--cherry);color:#fff}#xcount .xp-box{padding-left:0;padding-right:0}' + '.xg-wrap{display:inline-flex;width:30px;justify-content:center;flex:none}.xg-ic{width:26px;height:36px;object-fit:contain;color:var(--ink)}.xp-gl{grid-template-columns:30px 1fr 60px 60px 36px 40px!important}.xp-gl.xp-th{grid-template-columns:1fr 60px 60px 36px 40px!important;padding-left:36px}' +
+  st.textContent = '.xr-sum{margin:8px 0 0;font-size:13.5px;color:var(--good);font-weight:600}.xr-sum.bad{color:var(--warn)}.xr-flag{background:var(--warn-bg,rgba(245,165,36,.12))}.xr-r small{display:block;color:var(--warn);font-size:12px;font-weight:600}.xv-row{display:flex;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.xv-row>span{flex:1;min-width:0;font-size:14px}.xv-row select{flex:none;max-width:46%}.xv-row input{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px;min-height:42px;font-size:15px;color:var(--ink)}.xi-head{margin:2px 0 6px}.xi-top{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap}.xi-info{display:contents}.xi-info>b{font-size:17px;flex:1;order:0}.xi-act{order:1}.xi-top .xi-wk{order:2;flex:1 1 100%}.xi-wk>span{flex:1;text-align:center;white-space:nowrap}.xi-top .sub{order:3;flex:1 1 100%}.xi-act a.btn{color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:10px;background:var(--surface)}.xi-wk{font-weight:700;color:var(--cherry);font-size:15px;display:flex;align-items:center;gap:6px;margin:2px 0}.xi-wk button{min-width:38px;height:36px;border-radius:9px;border:1px solid var(--line);background:var(--surface);font-size:20px;font-weight:700;color:var(--ink)}.xi-wk .xi-now{font-size:12.5px;padding:0 8px}body.xi-off .xp-box[data-xptab="count"]{display:none}.xi-act{display:flex;gap:6px;flex:none}.xi-act .btn{min-height:40px;padding:0 10px;font-size:13px;display:inline-flex;align-items:center}.xi-asg{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13.5px;color:var(--muted)}.xi-asg input{flex:1;min-width:0;min-height:40px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:6px 10px;font-size:15px;color:var(--ink)}.xs-link{display:block;font-size:12.5px;word-break:break-all;color:var(--muted);margin-top:4px}.xs-link[hidden]{display:none}.xr-tbl{margin-top:8px}.xr-r{display:grid;grid-template-columns:1fr 54px 44px 74px;gap:6px;padding:5px 0;border-top:1px solid var(--line);font-size:14px;align-items:center}.xr-r>*:not(:first-child){text-align:center}.xr-h{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;border-top:0}.xi-tabs{display:flex;gap:6px;margin:4px 0 10px;position:sticky;top:calc(52px + env(safe-area-inset-top,0px));z-index:12;background:var(--bg);padding:6px 0}.xi-tabs{flex-wrap:wrap}.xi-top .xi-act{flex:1 1 100%;flex-wrap:nowrap}.xi-act .btn{flex:1 1 0;justify-content:center;padding:0 4px!important;font-size:12.5px!important;white-space:nowrap}.xi-tabs button{flex:1 1 20%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:700;font-size:14.5px}.xi-tabs button[aria-selected=true]{background:var(--cherry);border-color:var(--cherry);color:#fff}#xcount .xp-box{padding-left:0;padding-right:0}' + '.xg-wrap{display:inline-flex;width:30px;justify-content:center;flex:none}.xg-ic{width:26px;height:36px;object-fit:contain;color:var(--ink)}.xp-gl{grid-template-columns:30px 1fr 60px 60px 36px 40px!important}.xp-gl.xp-th{grid-template-columns:1fr 60px 60px 36px 40px!important;padding-left:36px}' +
     '.xp-sz span{flex:1;min-width:0;font-size:14px}.xp-sz select{width:96px;flex:none}.xp-sz input{width:120px;flex:none!important}.xp-ctab{display:flex;gap:6px;margin:6px 0}.xp-ctab button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:700}.xp-ctab button[aria-selected=true]{background:var(--cherry);color:#fff;border-color:var(--cherry)}' +
     '.xp-box .card .xp-row:first-of-type{border-top:0}.xp-box select{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px;min-height:42px;font-size:15px;color:var(--ink)}';
   document.head.appendChild(st);
