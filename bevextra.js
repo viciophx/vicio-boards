@@ -26,6 +26,15 @@
   function rp() { var b = get('foh_config/bar') || {}, r = num(b.reorder); return r == null ? 0.75 : r; }
   function saveList(g) { var o = get('foh_config/barlist') || {}; return A.save('set', 'foh_config/barlist', { groups: g, at: Date.now(), by: A.who(), beers1: o.beers1 || undefined }); }
   function armed(id, b, t) { return A.armed(id, b, t); }
+  /* Who each bottle is ordered from (Dec 9 2026, Eric: "where do I order what product from, which distributor ... categorize
+     that onto that what we need to order page"). A distributor typed under Sizes and distributors wins; otherwise it is
+     the distributor on the bottle's latest invoice (the Beverage Invoices 2026 prices above). */
+  function vendorOf(i) {
+    if (i.vendor) return i.vendor;
+    var ids = [i.id].concat(i.was || []), src = ''; ids.some(function (k) { if (INVPRICE[k]) { src = INVPRICE[k].src; return true; } return false; });
+    var v = String(src).split(/ invoice/i)[0].trim(); if (/^breakthru/i.test(v)) v = 'Breakthru Beverage';
+    return v || 'No distributor set';
+  }
 
   /* ---------- delete a drink recipe ---------- */
   function specItem(id) { var d = get('foh_config/specs'); return d && d.items && d.items[id]; }
@@ -74,7 +83,7 @@
     var vendors = Array.from(new Set(items().map(function (i) { return i.vendor; }).filter(Boolean))).sort();
     return '<details class="xp-g" data-xszfold' + (openSz ? ' open' : '') + '><summary><b>Sizes and distributors</b><span class="sub">for ordering</span></summary><datalist id="xvendors">' + vendors.map(function (v) { return '<option value="' + esc(v) + '">'; }).join('') + '</datalist>' +
       g.map(function (gr, gi) { return '<p class="sub" style="margin:10px 0 2px;font-weight:700">' + esc(gr.name) + '</p>' + gr.items.map(function (it, n) {
-        return '<div class="xp-row xp-sz"><span>' + esc(it.name) + '</span><select data-xsz="' + gi + ':' + n + '" aria-label="Size of ' + esc(it.name) + '">' + SIZES.map(function (s) { return '<option value="' + esc(s) + '"' + ((it.size || '') === s ? ' selected' : '') + '>' + (s || 'Size') + '</option>'; }).join('') + '</select><input list="xvendors" value="' + esc(it.vendor || '') + '" placeholder="Distributor" data-xven="' + gi + ':' + n + '" aria-label="Distributor for ' + esc(it.name) + '"></div>'; }).join(''); }).join('') + '</details>';
+        return '<div class="xp-row xp-sz"><span>' + esc(it.name) + '</span><select data-xsz="' + gi + ':' + n + '" aria-label="Size of ' + esc(it.name) + '">' + SIZES.map(function (s) { return '<option value="' + esc(s) + '"' + ((it.size || '') === s ? ' selected' : '') + '>' + (s || 'Size') + '</option>'; }).join('') + '</select><input list="xvendors" value="' + esc(it.vendor || '') + '" placeholder="' + esc(vendorOf(Object.assign({}, it, { vendor: '' })) === 'No distributor set' ? 'Distributor' : vendorOf(Object.assign({}, it, { vendor: '' }))) + '" data-xven="' + gi + ':' + n + '" aria-label="Distributor for ' + esc(it.name) + '"></div>'; }).join(''); }).join('') + '</details>';
   }
 
   /* ---------- Count tab: the order, by distributor ---------- */
@@ -82,8 +91,8 @@
   function recvs() { return Object.keys(B.cache).filter(function (k) { return k.indexOf('foh_barrecv/') === 0 && B.cache[k] && B.cache[k].date; }).map(function (k) { return Object.assign({ id: k.slice(12) }, B.cache[k]); }).sort(function (a, b) { return (b.date + (b.at || 0)) > (a.date + (a.at || 0)) ? 1 : -1; }); }
   function orderHtml() {
     var w = cwk(), inv = get('foh_barinv/' + w) || {}, ord = get('foh_barorder/' + w) || {}, byV = {};
-    items().forEach(function (i) { if (isBatch(i) || isRid(i)) return; var cur = val(inv, i), p = par(i); if (p == null || cur == null) return; if (!isBeer(i) && cur >= rp()) return; var need = Math.max(0, Math.ceil(p - cur - 1e-9)); if (!need) return; var v = i.vendor || 'No distributor set'; (byV[v] = byV[v] || []).push({ i: i, cur: cur, par: p, need: need }); });
-    var vs = Object.keys(byV).sort();
+    items().forEach(function (i) { if (isBatch(i) || isRid(i)) return; var cur = val(inv, i), p = par(i); if (p == null || cur == null) return; if (!isBeer(i) && cur >= rp()) return; var need = Math.max(0, Math.ceil(p - cur - 1e-9)); if (!need) return; var v = vendorOf(i); (byV[v] = byV[v] || []).push({ i: i, cur: cur, par: p, need: need }); });
+    var vs = Object.keys(byV).sort(function (a, b) { return (a === 'No distributor set') - (b === 'No distributor set') || a.localeCompare(b); });
     var h = '<h3 class="xp-h">Order</h3><p class="sub">From this week’s count (' + fmt(add(w, 2)) + '): every bottle under the reorder point, ordered back up to par, by distributor. Reorder when a bottle is under <input type="number" min="0" step="0.25" inputmode="decimal" style="width:70px" value="' + rp() + '" data-xrp aria-label="Reorder point">. Change a quantity, copy the order to text or email the rep, then mark it ordered.</p>';
     if (!vs.length) return h + '<p class="sub">Nothing to order yet. It fills in as the count is done.</p>';
     return h + vs.map(function (v) { var o = (ord.vendors || {})[v], lines = byV[v];
@@ -91,6 +100,25 @@
       return '<div class="card"><div class="row" style="justify-content:space-between"><b>' + esc(v) + '</b>' + (o ? '<span class="pill good">Ordered ' + esc(new Date(o.at).toLocaleDateString('en-US', { timeZone: 'America/Phoenix', month: 'short', day: 'numeric' })) + '</span>' : '') + '</div>' +
         lines.map(function (r) { var q = oq[w + '|' + r.i.id]; return '<div class="xp-row"><span style="flex:1">' + esc(r.i.name) + '<br><span class="sub">has ' + r.cur + ', par ' + r.par + '</span></span><input type="number" min="0" inputmode="numeric" style="width:72px;flex:none" value="' + (q != null ? q : r.need) + '" data-xoq="' + esc(w + '|' + r.i.id) + '" aria-label="Order ' + esc(r.i.name) + '"></div>'; }).join('') +
         '<div class="row" style="margin-top:8px"><button type="button" class="btn small" data-xocopy="' + esc(text) + '">Copy order</button><button type="button" class="btn small primary" data-xomark="' + esc(v) + '">' + (o ? 'Mark ordered again' : 'Mark ordered') + '</button></div></div>'; }).join('');
+  }
+
+  /* Order tab (Dec 9 2026, Eric: "a tab that shows what we need to order, so he has a clear view to verify ... that the
+     count was correct, and he can submit the order"). On top: which count it comes from (week, who submitted it, how many
+     lines) with the whole count one tap away. Then the order by distributor; each has Email the order and Submit order. */
+  var ORDER_TO = 'donedson@centricophx.com';
+  function orderTabHtml() {
+    var w = cwk(), inv = get('foh_barinv/' + w) || {}, n = Object.keys(inv.c || {}).filter(function (k) { return inv.c[k] != null && inv.c[k] !== ''; }).length, dn = inv.done && inv.done.at ? inv.done : null;
+    var h = '<div class="card"><b>From the count for the week of ' + esc(fmt(w)) + '</b><br><span class="sub">' + (n ? n + ' lines counted' : 'Not counted yet') + (dn ? ' · submitted by ' + esc(dn.by || 'someone') + ', ' + esc(new Date(dn.at).toLocaleString('en-US', { timeZone: 'America/Phoenix', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : (n ? ' · not submitted yet' : '')) + '</span>' +
+      (n ? '<div class="row" style="margin-top:8px"><button type="button" class="btn small" data-xsubview="o' + w + '">' + (subOpen['o' + w] ? 'Hide the count' : 'Check the count') + '</button></div>' + (subOpen['o' + w] ? countTable(inv.c) : '') : '') + '</div>';
+    return h + orderHtml().replace(/data-xomark="([^"]*)">(Mark ordered again|Mark ordered)<\/button>/g, function (m, v, t) {
+      var vd = v.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>'), txt = orderText(vd);
+      return 'data-xomark="' + v + '">' + (t === 'Mark ordered' ? 'Submit order' : 'Submit again') + '</button><a class="btn small" href="mailto:' + ORDER_TO + '?subject=' + encodeURIComponent('Vicio bar order, ' + vd + ', week of ' + fmt(w)) + '&body=' + encodeURIComponent(txt) + '">Email the order</a>';
+    });
+  }
+  function orderText(vend) {
+    var w = cwk(), inv = get('foh_barinv/' + w) || {}, out = [];
+    items().forEach(function (i) { if (isBatch(i) || isRid(i) || (vendorOf(i)) !== vend) return; var cur = val(inv, i), p = par(i); if (p == null || cur == null) return; if (!isBeer(i) && cur >= rp()) return; var need = Math.max(0, Math.ceil(p - cur - 1e-9)), q = oq[w + '|' + i.id]; var n = q != null ? q : need; if (n > 0) out.push(n + ' x ' + i.name + (i.size ? ' (' + i.size + ')' : '')); });
+    return 'Vicio bar order, ' + vend + ', week of ' + fmt(w) + '\n' + out.join('\n');
   }
 
   /* ---------- Count tab: deliveries received ---------- */
@@ -143,15 +171,69 @@
     var xc = document.getElementById('xcount'); if (!xc || !on) return;
     var fr = xc.querySelector('iframe'), st = xc.querySelector('.xi-tabs');
     if (!st) { st = document.createElement('div'); st.className = 'xi-tabs'; st.setAttribute('role', 'tablist'); xc.insertBefore(st, xc.firstChild); }
-    var h = [['bar', 'Bar count'], ['beer', 'Beer cooler'], ['batch', 'Batch count'], ['list', 'Bottle list']].map(function (t) { return '<button type="button" role="tab" data-xinv="' + t[0] + '" aria-selected="' + (inv === t[0]) + '">' + t[1] + '</button>'; }).join('');
+    var h = [['bar', 'Bar count'], ['beer', 'Beer cooler'], ['batch', 'Batch count'], ['order', 'Order'], ['list', 'Bottle list'], ['review', 'Past counts' + (newSubs() ? ' (' + newSubs() + ' new)' : '')]].map(function (t) { return '<button type="button" role="tab" data-xinv="' + t[0] + '" aria-selected="' + (inv === t[0]) + '">' + t[1] + '</button>'; }).join('');
     if (st._h !== h) { st._h = h; st.innerHTML = h; }
-    var sh = xc.querySelector('.xs-share'); if (sh) sh.style.display = inv === 'batch' || inv === 'list' ? 'none' : '';
+    var sh = xc.querySelector('.xs-share'); if (sh) sh.style.display = /^(batch|list|review|order)$/.test(inv) ? 'none' : '';
     if (fr && !fr.dataset.xl) { fr.dataset.xl = '1'; fr.addEventListener('load', function () { setTimeout(draw, 300); setTimeout(draw, 2500); }); }
-    if (fr) { fr.hidden = inv === 'batch' || inv === 'list';
+    if (fr) { fr.hidden = /^(batch|list|review|order)$/.test(inv);
       try { var d = fr.contentDocument; if (d && d.body) { if (d.body.dataset.xinv !== inv) d.body.dataset.xinv = inv;
         if (!d.getElementById('xinv-css')) { var c = d.createElement('style'); c.id = 'xinv-css'; c.textContent = 'body[data-xinv=bar] [data-fold="sec_inv_beer"]{display:none!important}body[data-xinv=beer] [data-fold="sec_bar"],body[data-xinv=beer] .x-dbar{display:none!important}'; d.head.appendChild(c); } } } catch (x) {} }
   }
   document.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('[data-xinv]'); if (!t || !t.closest('.xi-tabs')) return; e.preventDefault(); inv = t.dataset.xinv; try { localStorage.setItem('vicio_bev_inv', inv); } catch (x) {} draw(); var fr = document.querySelector('#xcount iframe'); try { fr && fr.contentWindow.scrollTo(0, 0); } catch (x) {} });
+
+  /* ---------- Staff counts: review counts sent from the staff link (Dec 9 2026) ----------
+     Eric: "when we copy link for staff, can that be one that the bar manager reviews? It's a blank count. They pick what
+     date they did it, and the bar manager has a way to review this." Copy link for staff now gives the blank count
+     (foh.html?barcount&staff=1). Each count sent from it lands here: date counted, who, every line next to its par and the
+     week's own count. Use it as the count for that week (it fills in the bar and cooler count, and the order works from
+     it), or delete it. */
+  var STAFFLINK = location.href.split('#')[0].split('?')[0].replace(/[^\/]*$/, '') + 'foh.html?barcount&staff=1', subOpen = {};
+  function subs() { return Object.keys(B.cache).filter(function (k) { return k.indexOf('foh_barsub/') === 0 && B.cache[k] && B.cache[k].c; }).map(function (k) { return Object.assign({ id: k.slice(11) }, B.cache[k]); }).sort(function (a, b) { return (b.at || 0) - (a.at || 0); }); }
+  function missN(x) { return typeof x.missing === 'number' ? x.missing : (x.missing || []).length; }
+  function newSubs() { return subs().filter(function (x) { return !x.used; }).length; }
+  function sundayOf(s) { return add(s, -dt(s).getDay()); }
+  function countTable(c, cur) {
+    var by = {}; items().forEach(function (i) { (by[i.group] = by[i.group] || []).push(i); });
+    return '<div class="xr-tbl"><div class="xr-r xr-h"><span>Item</span><span>Count</span><span>Par</span><span>' + (cur ? 'On the week' : '') + '</span></div>' + Object.keys(by).map(function (gname) {
+      var r = by[gname].filter(function (i) { return val({ c: c }, i) != null; }); if (!r.length) return '';
+      return '<p class="sub" style="margin:8px 0 2px;font-weight:700">' + esc(gname) + '</p>' + r.map(function (i) { var v = val({ c: c }, i), p = par(i), w = cur ? val({ c: cur }, i) : null; return '<div class="xr-r"><span>' + esc(i.name) + '</span><b' + (p != null && v < p ? ' style="color:var(--warn)"' : '') + '>' + v + '</b><span>' + (p == null ? '–' : p) + '</span><span>' + (cur ? (w == null ? '–' : w) : '') + '</span></div>'; }).join(''); }).join('') + '</div>';
+  }
+  /* Every past weekly count (Dec 9 2026, Eric: "how should he be able to look through all the previous bar counts?"):
+     one line per week, newest first, with who submitted it; See the count opens every line next to its par. */
+  function historyHtml() {
+    var wks = Object.keys(B.cache).filter(function (k) { return /^foh_barinv\/\d{4}-\d{2}-\d{2}$/.test(k) && B.cache[k] && B.cache[k].c && Object.keys(B.cache[k].c).length; }).sort().reverse();
+    var h = '<h3 class="xp-h">Every week</h3><p class="sub">Each week’s count, newest first. Counts are done on Tuesday.</p>';
+    if (!wks.length) return h + '<p class="sub">No counts yet.</p>';
+    return h + wks.map(function (k) { var w = k.slice(11), d = B.cache[k], n = Object.keys(d.c).filter(function (x) { return d.c[x] != null && d.c[x] !== ''; }).length, dn = d.done && d.done.at ? d.done : null, key = 'w' + w;
+      return '<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start"><span><b>Week of ' + esc(fmt(w)) + '</b><br><span class="sub">' + n + ' lines' + (dn ? ' · submitted by ' + esc(dn.by || 'someone') + ', ' + esc(new Date(dn.at).toLocaleString('en-US', { timeZone: 'America/Phoenix', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : '') + '</span></span>' + (dn ? '<span class="pill good">Submitted</span>' : '<span class="pill">Open</span>') + '</div>' +
+        (subOpen[key] ? countTable(d.c) : '') + '<div class="row" style="margin-top:8px"><button type="button" class="btn small" data-xsubview="' + key + '">' + (subOpen[key] ? 'Hide the count' : 'See the count') + '</button></div></div>'; }).join('');
+  }
+  function reviewHtml() { return staffHtml() + historyHtml(); }
+  function staffHtml() {
+    var list = subs();
+    var h = '<h3 class="xp-h">From staff</h3><p class="sub">Counts sent from the staff link. Nothing changes the week’s count until you use one. Copy link for staff (on Bar count) gives the blank count with a Date counted box.</p>';
+    if (!list.length) return h + '<p class="sub">No staff counts waiting.</p>';
+    return h + list.map(function (x) {
+      var wk = sundayOf(x.date || today()), cur = (get('foh_barinv/' + wk) || {}).c || {}, n = Object.keys(x.c).filter(function (k) { return x.c[k] !== '' && x.c[k] != null; }).length;
+      var rows = subOpen[x.id] ? countTable(x.c, cur) : '';
+      return '<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start"><span><b>' + esc(fmt(x.date || today())) + '</b> · ' + esc(x.who || 'No name') + '<br><span class="sub">' + n + ' lines counted' + (missN(x) ? ', ' + missN(x) + ' left blank' : '') + ' · sent ' + esc(new Date(x.at).toLocaleString('en-US', { timeZone: 'America/Phoenix', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '</span></span>' + (x.used ? '<span class="pill good">Used for week of ' + esc(fmt(x.used.wk)) + '</span>' : '<span class="pill warn">To review</span>') + '</div>' + rows +
+        '<div class="row" style="margin-top:8px;flex-wrap:wrap"><button type="button" class="btn small" data-xsubview="' + esc(x.id) + '">' + (subOpen[x.id] ? 'Hide the count' : 'See the count') + '</button><button type="button" class="btn small primary" data-xsubuse="' + esc(x.id) + '">' + (x.used ? 'Use it again' : 'Use as the count for week of ' + esc(fmt(wk))) + '</button><button type="button" class="btn small danger" data-xsubdel="' + esc(x.id) + '">Delete</button></div></div>'; }).join('');
+  }
+  /* Copy link for staff copies the review link, not the live count. */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-xscopy]'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation();
+    var s = b.parentNode.querySelector('.xs-link'); function shown(ok) { b.textContent = ok ? 'Copied' : 'Copy it from here'; if (s) { s.hidden = false; s.textContent = STAFFLINK; } setTimeout(function () { b.textContent = 'Copy link for staff'; }, 2500); }
+    try { navigator.clipboard.writeText(STAFFLINK).then(function () { shown(true); }, function () { shown(false); }); } catch (x) { shown(false); }
+  }, true);
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-xsubview],[data-xsubuse],[data-xsubdel]'); if (!t) return; e.preventDefault(); var d = t.dataset;
+    if (d.xsubview) { subOpen[d.xsubview] = !subOpen[d.xsubview]; draw(); return; }
+    var x = B.cache['foh_barsub/' + (d.xsubuse || d.xsubdel)]; if (!x) return;
+    if (d.xsubdel) { if (!armed('sd' + d.xsubdel, t, 'Tap again to delete')) return; A.save('delete', 'foh_barsub/' + d.xsubdel, null); delete B.cache['foh_barsub/' + d.xsubdel]; draw(); A.toast('Staff count deleted'); return; }
+    var wk = sundayOf(x.date || today()); if (!armed('su' + d.xsubuse, t, 'Tap again: fills in the week of ' + fmt(wk))) return;
+    A.save('update', 'foh_barinv/' + wk, { c: x.c, at: Date.now(), who: x.who || '', done: { at: Date.now(), by: (x.who || 'Staff') + ', reviewed by ' + (A.who() || 'the bar manager'), missing: missN(x) } });
+    A.save('update', 'foh_barsub/' + d.xsubuse, { used: { at: Date.now(), by: A.who(), wk: wk } }); A.toast('Used as the count for the week of ' + fmt(wk));
+  });
 
   /* ---------- placing ---------- */
   var boxes = {};
@@ -164,8 +246,10 @@
     var countBox = document.querySelector('.xp-box[data-xptab="count"]');
     invTabs(tab === 'count');
     var strip = document.querySelector('#xcount .xi-tabs');
+    place('review', tab === 'count' && inv === 'review' ? strip : null, reviewHtml);
+    place('order', tab === 'count' && inv === 'order' ? strip : null, orderTabHtml);
     place('batchcount', tab === 'count' && inv === 'batch' ? strip : null, function () { return batchesHtml() || '<p class="sub">No house batches on the batch plan yet.</p>'; });
-    place('count', tab === 'count' ? countBox : null, function () { return orderHtml() + recvHtml() + sizesHtml(); });
+    place('count', tab === 'count' && !/^(order|review)$/.test(inv) ? countBox : null, function () { return recvHtml() + sizesHtml(); });
     place('menu', tab === 'menu' ? app : null, costHtml);
   }
   new MutationObserver(function () { setTimeout(draw, 0); }).observe(document.body, { childList: true, subtree: true });
@@ -179,7 +263,7 @@
     if (d.xct) { ctab = d.xct; draw(); return; }
     if (d.xocopy != null) { try { navigator.clipboard.writeText(d.xocopy).then(function () { A.toast('Order copied'); }, function () { A.toast('Could not copy'); }); } catch (x) { A.toast('Could not copy'); } return; }
     if (d.xomark) { var w = cwk(), inv = get('foh_barinv/' + w) || {}, lines = {};
-      items().filter(function (i) { return (i.vendor || 'No distributor set') === d.xomark && !isBatch(i) && !isRid(i); }).forEach(function (i) { var cur = val(inv, i), p = par(i); if (p == null || cur == null) return; if (!isBeer(i) && cur >= rp()) return; var need = Math.max(0, Math.ceil(p - cur - 1e-9)), q = oq[w + '|' + i.id]; var n = q != null ? q : need; if (n > 0) lines[i.id] = n; });
+      items().filter(function (i) { return (vendorOf(i)) === d.xomark && !isBatch(i) && !isRid(i); }).forEach(function (i) { var cur = val(inv, i), p = par(i); if (p == null || cur == null) return; if (!isBeer(i) && cur >= rp()) return; var need = Math.max(0, Math.ceil(p - cur - 1e-9)), q = oq[w + '|' + i.id]; var n = q != null ? q : need; if (n > 0) lines[i.id] = n; });
       var v = {}; v[d.xomark] = { at: Date.now(), lines: lines, by: A.who() }; A.save('update', 'foh_barorder/' + w, { vendors: v }); A.toast('Marked ordered'); return; }
     if (d.xrnew != null) { rv = { date: today(), vendor: '', invoice: '', lines: [{ id: '', qty: '' }] }; draw(); return; }
     if (d.xrline != null) { syncRv(); rv.lines.push({ id: '', qty: '' }); draw(); return; }
@@ -206,7 +290,7 @@
   });
 
   var st = document.createElement('style');
-  st.textContent = '.xi-tabs{display:flex;gap:6px;margin:4px 0 10px;position:sticky;top:calc(52px + env(safe-area-inset-top,0px));z-index:12;background:var(--bg);padding:6px 0}.xi-tabs{flex-wrap:wrap}.xi-tabs button{flex:1 1 40%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:700;font-size:14.5px}.xi-tabs button[aria-selected=true]{background:var(--cherry);border-color:var(--cherry);color:#fff}#xcount .xp-box{padding-left:0;padding-right:0}' + '.xg-wrap{display:inline-flex;width:30px;justify-content:center;flex:none}.xg-ic{width:26px;height:36px;object-fit:contain;color:var(--ink)}.xp-gl{grid-template-columns:30px 1fr 60px 60px 36px 40px!important}.xp-gl.xp-th{grid-template-columns:1fr 60px 60px 36px 40px!important;padding-left:36px}' +
+  st.textContent = '.xr-tbl{margin-top:8px}.xr-r{display:grid;grid-template-columns:1fr 54px 44px 74px;gap:6px;padding:5px 0;border-top:1px solid var(--line);font-size:14px;align-items:center}.xr-r>*:not(:first-child){text-align:center}.xr-h{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;border-top:0}.xi-tabs{display:flex;gap:6px;margin:4px 0 10px;position:sticky;top:calc(52px + env(safe-area-inset-top,0px));z-index:12;background:var(--bg);padding:6px 0}.xi-tabs{flex-wrap:wrap}.xi-tabs button{flex:1 1 30%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:700;font-size:14.5px}.xi-tabs button[aria-selected=true]{background:var(--cherry);border-color:var(--cherry);color:#fff}#xcount .xp-box{padding-left:0;padding-right:0}' + '.xg-wrap{display:inline-flex;width:30px;justify-content:center;flex:none}.xg-ic{width:26px;height:36px;object-fit:contain;color:var(--ink)}.xp-gl{grid-template-columns:30px 1fr 60px 60px 36px 40px!important}.xp-gl.xp-th{grid-template-columns:1fr 60px 60px 36px 40px!important;padding-left:36px}' +
     '.xp-sz span{flex:1;min-width:0;font-size:14px}.xp-sz select{width:96px;flex:none}.xp-sz input{width:120px;flex:none!important}.xp-ctab{display:flex;gap:6px;margin:6px 0}.xp-ctab button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:700}.xp-ctab button[aria-selected=true]{background:var(--cherry);color:#fff;border-color:var(--cherry)}' +
     '.xp-box .card .xp-row:first-of-type{border-top:0}.xp-box select{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px;min-height:42px;font-size:15px;color:var(--ink)}';
   document.head.appendChild(st);
