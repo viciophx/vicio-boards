@@ -108,17 +108,17 @@
   var ORDER_TO = 'donedson@centricophx.com';
   function orderTabHtml() {
     var w = cwk(), inv = get('foh_barinv/' + w) || {}, n = Object.keys(inv.c || {}).filter(function (k) { return inv.c[k] != null && inv.c[k] !== ''; }).length, dn = inv.done && inv.done.at ? inv.done : null;
-    var h = '<div class="card"><b>From the count for the week of ' + esc(fmt(w)) + '</b><br><span class="sub">' + (n ? n + ' lines counted' : 'Not counted yet') + (dn ? ' · submitted by ' + esc(dn.by || 'someone') + ', ' + esc(new Date(dn.at).toLocaleString('en-US', { timeZone: 'America/Phoenix', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : (n ? ' · not submitted yet' : '')) + '</span>' +
+    var h = '<div class="card"><b>From the count for the week of ' + esc(fmt(add(w, 1))) + '</b><br><span class="sub">' + (n ? n + ' lines counted' : 'Not counted yet') + (dn ? ' · submitted by ' + esc(dn.by || 'someone') + ', ' + esc(new Date(dn.at).toLocaleString('en-US', { timeZone: 'America/Phoenix', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : (n ? ' · not submitted yet' : '')) + '</span>' +
       (n ? '<div class="row" style="margin-top:8px"><button type="button" class="btn small" data-xsubview="o' + w + '">' + (subOpen['o' + w] ? 'Hide the count' : 'Check the count') + '</button></div>' + (subOpen['o' + w] ? countTable(inv.c) : '') : '') + '</div>';
     return h + orderHtml().replace(/data-xomark="([^"]*)">(Mark ordered again|Mark ordered)<\/button>/g, function (m, v, t) {
       var vd = v.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>'), txt = orderText(vd);
-      return 'data-xomark="' + v + '">' + (t === 'Mark ordered' ? 'Submit order' : 'Submit again') + '</button><a class="btn small" href="mailto:' + ORDER_TO + '?subject=' + encodeURIComponent('Vicio bar order, ' + vd + ', week of ' + fmt(w)) + '&body=' + encodeURIComponent(txt) + '">Email the order</a>';
+      return 'data-xomark="' + v + '">' + (t === 'Mark ordered' ? 'Submit order' : 'Submit again') + '</button><a class="btn small" href="mailto:' + ORDER_TO + '?subject=' + encodeURIComponent('Vicio bar order, ' + vd + ', week of ' + fmt(add(w, 1))) + '&body=' + encodeURIComponent(txt) + '">Email the order</a>';
     });
   }
   function orderText(vend) {
     var w = cwk(), inv = get('foh_barinv/' + w) || {}, out = [];
     items().forEach(function (i) { if (isBatch(i) || isRid(i) || (vendorOf(i)) !== vend) return; var cur = val(inv, i), p = par(i); if (p == null || cur == null) return; if (!isBeer(i) && cur >= rp()) return; var need = Math.max(0, Math.ceil(p - cur - 1e-9)), q = oq[w + '|' + i.id]; var n = q != null ? q : need; if (n > 0) out.push(n + ' x ' + i.name + (i.size ? ' (' + i.size + ')' : '')); });
-    return 'Vicio bar order, ' + vend + ', week of ' + fmt(w) + '\n' + out.join('\n');
+    return 'Vicio bar order, ' + vend + ', week of ' + fmt(add(w, 1)) + '\n' + out.join('\n');
   }
 
   /* ---------- Count tab: deliveries received ---------- */
@@ -164,6 +164,13 @@
      Inventory, with three tabs at the top. Bar count and Beer cooler show that part of the count (the same staff link);
      Batch count is the full bottles of each house batch. Bottle list (add, rename, move, remove bottles) jumps straight to
      the list. Order, deliveries and the bottle list stay below the count too. */
+  var vwk = '';
+  document.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('[data-xwk]'); if (!t) return; e.preventDefault(); var n = +t.dataset.xwk; vwk = n ? add(vwk || cwk(), n) : cwk(); draw(); });
+  function weekViewHtml() {
+    var d = get('foh_barinv/' + vwk) || {}, has = d.c && Object.keys(d.c).length;
+    if (vwk > cwk()) return '<p class="sub">This week hasn’t come yet. Type a name above to assign who counts it.</p>';
+    return has ? '<p class="sub">The count for this week, to read. Under par shows in orange.</p>' + countTable(d.c) : '<p class="sub">No count was filled out this week.</p>';
+  }
   var inv = 'bar'; try { inv = localStorage.getItem('vicio_bev_inv') || 'bar'; } catch (x) {}
   function invTabs(on) {
     var nb = document.querySelector('.nav button[data-tab="count"]');
@@ -173,9 +180,24 @@
     if (!st) { st = document.createElement('div'); st.className = 'xi-tabs'; st.setAttribute('role', 'tablist'); xc.insertBefore(st, xc.firstChild); }
     var h = [['bar', 'Bar count'], ['beer', 'Beer cooler'], ['batch', 'Batch count'], ['order', 'Order'], ['list', 'Bottle list'], ['review', 'Past counts' + (newSubs() ? ' (' + newSubs() + ' new)' : '')]].map(function (t) { return '<button type="button" role="tab" data-xinv="' + t[0] + '" aria-selected="' + (inv === t[0]) + '">' + t[1] + '</button>'; }).join('');
     if (st._h !== h) { st._h = h; st.innerHTML = h; }
-    var sh = xc.querySelector('.xs-share'); if (sh) sh.style.display = /^(batch|list|review|order)$/.test(inv) ? 'none' : '';
+    /* One header row (Dec 9 2026, Eric: "it needs to be clear what week he's doing ... the ability to assign somebody the
+       next week ... copy link for staff and full screen takes up too much space"): title, the week and count day, where the
+       count stands and who has it; Copy staff link and Full screen sit on the same row; under it, who counts next Tuesday. */
+    var sh = xc.querySelector('.xs-share'), hd = xc.querySelector('.xi-head');
+    if (!hd) { hd = document.createElement('div'); hd.className = 'xi-head'; hd.innerHTML = '<div class="xi-top"><span class="xi-info"></span><span class="xi-act"></span></div><label class="xi-asg"><span></span><input list="xstaff" placeholder="Assign someone" data-xasg aria-label="Who counts next week"><datalist id="xstaff"></datalist></label><span class="xs-link" hidden></span>'; xc.insertBefore(hd, xc.firstChild); }
+    if (sh) { var cb = sh.querySelector('[data-xscopy]'), fs = sh.querySelector('a.btn'), act = hd.querySelector('.xi-act'); if (cb) { cb.textContent = 'Copy staff link'; act.appendChild(cb); } if (fs) act.appendChild(fs); sh.style.display = 'none'; }
+    /* Weeks are named by their Monday, with arrows to go back through filled-out weeks and ahead to assign future ones
+       (Eric, Dec 9 2026). This week shows the live count; a past week shows its count to read; a future week takes a name. */
+    if (!vwk) vwk = cwk(); var off = vwk !== cwk(), fut = vwk > cwk();
+    document.body.classList.toggle('xi-off', off); st.style.display = off ? 'none' : ''; if (fr && off) fr.hidden = true;
+    var w = vwk, nw = off ? vwk : add(w, 7), iv = get('foh_barinv/' + w) || {}, nl = Object.keys(iv.c || {}).filter(function (k) { return iv.c[k] != null && iv.c[k] !== ''; }).length, dn = iv.done && iv.done.at ? iv.done : null, asg = ((get('foh_config/barassign') || {}).w) || {};
+    var info = '<b>Bar inventory</b><span class="xi-wk"><button type="button" data-xwk="-7" aria-label="Previous week">‹</button><span>Week of ' + esc(fmt(add(w, 1))) + (off ? '' : ' · this week') + '</span><button type="button" data-xwk="7" aria-label="Next week">›</button>' + (off ? '<button type="button" class="xi-now" data-xwk="0">This week</button>' : '') + '</span><span class="sub">' + (fut && !nl ? 'Not counted yet' : dn ? 'Submitted by ' + esc(dn.by || 'someone') : nl ? nl + ' lines in, not submitted' : 'Not started') + (asg[w] && asg[w].who ? ' · assigned to <b>' + esc(asg[w].who) + '</b>' : '') + '</span>';
+    var ie = hd.querySelector('.xi-info'); if (ie._h !== info) { ie._h = info; ie.innerHTML = info; }
+    var ai0, lab = hd.querySelector('.xi-asg span'), lt = off ? 'Who counts this week:' : 'Next week (' + fmt(add(nw, 1)) + '):'; hd.querySelector('.xi-asg').style.display = off && !fut ? 'none' : ''; ai0 = hd.querySelector('[data-xasg]'); ai0.dataset.wk = nw; if (lab.textContent !== lt) lab.textContent = lt;
+    var ai = hd.querySelector('[data-xasg]'), av = (asg[nw] && asg[nw].who) || ''; if (document.activeElement !== ai && ai.value !== av) ai.value = av;
+    var dl = hd.querySelector('#xstaff'), names = Object.keys(B.cache).filter(function (k) { return /^sstaff\//.test(k) && B.cache[k]; }).map(function (k) { var n = B.cache[k].name || k.slice(7); return n.charAt(0).toUpperCase() + n.slice(1); }).sort(), dh = names.map(function (n) { return '<option value="' + esc(n) + '">'; }).join(''); if (dl._h !== dh) { dl._h = dh; dl.innerHTML = dh; }
     if (fr && !fr.dataset.xl) { fr.dataset.xl = '1'; fr.addEventListener('load', function () { setTimeout(draw, 300); setTimeout(draw, 2500); }); }
-    if (fr) { fr.hidden = /^(batch|list|review|order)$/.test(inv);
+    if (fr) { fr.hidden = off || /^(batch|list|review|order)$/.test(inv);
       try { var d = fr.contentDocument; if (d && d.body) { if (d.body.dataset.xinv !== inv) d.body.dataset.xinv = inv;
         if (!d.getElementById('xinv-css')) { var c = d.createElement('style'); c.id = 'xinv-css'; c.textContent = 'body[data-xinv=bar] [data-fold="sec_inv_beer"]{display:none!important}body[data-xinv=beer] [data-fold="sec_bar"],body[data-xinv=beer] .x-dbar{display:none!important}'; d.head.appendChild(c); } } } catch (x) {} }
   }
@@ -205,24 +227,24 @@
     var h = '<h3 class="xp-h">Every week</h3><p class="sub">Each week’s count, newest first. Counts are done on Tuesday.</p>';
     if (!wks.length) return h + '<p class="sub">No counts yet.</p>';
     return h + wks.map(function (k) { var w = k.slice(11), d = B.cache[k], n = Object.keys(d.c).filter(function (x) { return d.c[x] != null && d.c[x] !== ''; }).length, dn = d.done && d.done.at ? d.done : null, key = 'w' + w;
-      return '<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start"><span><b>Week of ' + esc(fmt(w)) + '</b><br><span class="sub">' + n + ' lines' + (dn ? ' · submitted by ' + esc(dn.by || 'someone') + ', ' + esc(new Date(dn.at).toLocaleString('en-US', { timeZone: 'America/Phoenix', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : '') + '</span></span>' + (dn ? '<span class="pill good">Submitted</span>' : '<span class="pill">Open</span>') + '</div>' +
+      return '<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start"><span><b>Week of ' + esc(fmt(add(w, 1))) + '</b><br><span class="sub">' + n + ' lines' + (dn ? ' · submitted by ' + esc(dn.by || 'someone') + ', ' + esc(new Date(dn.at).toLocaleString('en-US', { timeZone: 'America/Phoenix', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) : '') + '</span></span>' + (dn ? '<span class="pill good">Submitted</span>' : '<span class="pill">Open</span>') + '</div>' +
         (subOpen[key] ? countTable(d.c) : '') + '<div class="row" style="margin-top:8px"><button type="button" class="btn small" data-xsubview="' + key + '">' + (subOpen[key] ? 'Hide the count' : 'See the count') + '</button></div></div>'; }).join('');
   }
   function reviewHtml() { return staffHtml() + historyHtml(); }
   function staffHtml() {
     var list = subs();
-    var h = '<h3 class="xp-h">From staff</h3><p class="sub">Counts sent from the staff link. Nothing changes the week’s count until you use one. Copy link for staff (on Bar count) gives the blank count with a Date counted box.</p>';
+    var h = '<h3 class="xp-h">From staff</h3><p class="sub">Counts sent from the staff link. Nothing changes the week’s count until you use one. Copy staff link (at the top) gives the blank count with a Date counted box.</p>';
     if (!list.length) return h + '<p class="sub">No staff counts waiting.</p>';
     return h + list.map(function (x) {
       var wk = sundayOf(x.date || today()), cur = (get('foh_barinv/' + wk) || {}).c || {}, n = Object.keys(x.c).filter(function (k) { return x.c[k] !== '' && x.c[k] != null; }).length;
       var rows = subOpen[x.id] ? countTable(x.c, cur) : '';
-      return '<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start"><span><b>' + esc(fmt(x.date || today())) + '</b> · ' + esc(x.who || 'No name') + '<br><span class="sub">' + n + ' lines counted' + (missN(x) ? ', ' + missN(x) + ' left blank' : '') + ' · sent ' + esc(new Date(x.at).toLocaleString('en-US', { timeZone: 'America/Phoenix', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '</span></span>' + (x.used ? '<span class="pill good">Used for week of ' + esc(fmt(x.used.wk)) + '</span>' : '<span class="pill warn">To review</span>') + '</div>' + rows +
-        '<div class="row" style="margin-top:8px;flex-wrap:wrap"><button type="button" class="btn small" data-xsubview="' + esc(x.id) + '">' + (subOpen[x.id] ? 'Hide the count' : 'See the count') + '</button><button type="button" class="btn small primary" data-xsubuse="' + esc(x.id) + '">' + (x.used ? 'Use it again' : 'Use as the count for week of ' + esc(fmt(wk))) + '</button><button type="button" class="btn small danger" data-xsubdel="' + esc(x.id) + '">Delete</button></div></div>'; }).join('');
+      return '<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start"><span><b>' + esc(fmt(x.date || today())) + '</b> · ' + esc(x.who || 'No name') + '<br><span class="sub">' + n + ' lines counted' + (missN(x) ? ', ' + missN(x) + ' left blank' : '') + ' · sent ' + esc(new Date(x.at).toLocaleString('en-US', { timeZone: 'America/Phoenix', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '</span></span>' + (x.used ? '<span class="pill good">Used for week of ' + esc(fmt(add(x.used.wk, 1))) + '</span>' : '<span class="pill warn">To review</span>') + '</div>' + rows +
+        '<div class="row" style="margin-top:8px;flex-wrap:wrap"><button type="button" class="btn small" data-xsubview="' + esc(x.id) + '">' + (subOpen[x.id] ? 'Hide the count' : 'See the count') + '</button><button type="button" class="btn small primary" data-xsubuse="' + esc(x.id) + '">' + (x.used ? 'Use it again' : 'Use as the count for week of ' + esc(fmt(add(wk, 1)))) + '</button><button type="button" class="btn small danger" data-xsubdel="' + esc(x.id) + '">Delete</button></div></div>'; }).join('');
   }
   /* Copy link for staff copies the review link, not the live count. */
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-xscopy]'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation();
-    var s = b.parentNode.querySelector('.xs-link'); function shown(ok) { b.textContent = ok ? 'Copied' : 'Copy it from here'; if (s) { s.hidden = false; s.textContent = STAFFLINK; } setTimeout(function () { b.textContent = 'Copy link for staff'; }, 2500); }
+    var s = document.querySelector('.xi-head .xs-link') || b.parentNode.querySelector('.xs-link'); function shown(ok) { b.textContent = ok ? 'Copied' : 'Copy it below'; if (s) { s.hidden = false; s.textContent = STAFFLINK; } setTimeout(function () { b.textContent = 'Copy staff link'; }, 2500); }
     try { navigator.clipboard.writeText(STAFFLINK).then(function () { shown(true); }, function () { shown(false); }); } catch (x) { shown(false); }
   }, true);
   document.addEventListener('click', function (e) {
@@ -230,9 +252,9 @@
     if (d.xsubview) { subOpen[d.xsubview] = !subOpen[d.xsubview]; draw(); return; }
     var x = B.cache['foh_barsub/' + (d.xsubuse || d.xsubdel)]; if (!x) return;
     if (d.xsubdel) { if (!armed('sd' + d.xsubdel, t, 'Tap again to delete')) return; A.save('delete', 'foh_barsub/' + d.xsubdel, null); delete B.cache['foh_barsub/' + d.xsubdel]; draw(); A.toast('Staff count deleted'); return; }
-    var wk = sundayOf(x.date || today()); if (!armed('su' + d.xsubuse, t, 'Tap again: fills in the week of ' + fmt(wk))) return;
+    var wk = sundayOf(x.date || today()); if (!armed('su' + d.xsubuse, t, 'Tap again: fills in the week of ' + fmt(add(wk, 1)))) return;
     A.save('update', 'foh_barinv/' + wk, { c: x.c, at: Date.now(), who: x.who || '', done: { at: Date.now(), by: (x.who || 'Staff') + ', reviewed by ' + (A.who() || 'the bar manager'), missing: missN(x) } });
-    A.save('update', 'foh_barsub/' + d.xsubuse, { used: { at: Date.now(), by: A.who(), wk: wk } }); A.toast('Used as the count for the week of ' + fmt(wk));
+    A.save('update', 'foh_barsub/' + d.xsubuse, { used: { at: Date.now(), by: A.who(), wk: wk } }); A.toast('Used as the count for the week of ' + fmt(add(wk, 1)));
   });
 
   /* ---------- placing ---------- */
@@ -246,10 +268,11 @@
     var countBox = document.querySelector('.xp-box[data-xptab="count"]');
     invTabs(tab === 'count');
     var strip = document.querySelector('#xcount .xi-tabs');
-    place('review', tab === 'count' && inv === 'review' ? strip : null, reviewHtml);
-    place('order', tab === 'count' && inv === 'order' ? strip : null, orderTabHtml);
-    place('batchcount', tab === 'count' && inv === 'batch' ? strip : null, function () { return batchesHtml() || '<p class="sub">No house batches on the batch plan yet.</p>'; });
-    place('count', tab === 'count' && !/^(order|review)$/.test(inv) ? countBox : null, function () { return recvHtml() + sizesHtml(); });
+    place('weekview', tab === 'count' && vwk && vwk !== cwk() ? document.querySelector('#xcount .xi-head') : null, weekViewHtml);
+    place('review', tab === 'count' && vwk === cwk() && inv === 'review' ? strip : null, reviewHtml);
+    place('order', tab === 'count' && vwk === cwk() && inv === 'order' ? strip : null, orderTabHtml);
+    place('batchcount', tab === 'count' && vwk === cwk() && inv === 'batch' ? strip : null, function () { return batchesHtml() || '<p class="sub">No house batches on the batch plan yet.</p>'; });
+    place('count', tab === 'count' && vwk === cwk() && !/^(order|review)$/.test(inv) ? countBox : null, function () { return recvHtml() + sizesHtml(); });
     place('menu', tab === 'menu' ? app : null, costHtml);
   }
   new MutationObserver(function () { setTimeout(draw, 0); }).observe(document.body, { childList: true, subtree: true });
@@ -273,6 +296,7 @@
   function syncRv() { var f = document.querySelector('form[data-xrform]'); if (!f || !rv) return; rv.date = f.elements.date.value; rv.vendor = f.elements.vendor.value; rv.invoice = f.elements.invoice.value; f.querySelectorAll('[data-xrid]').forEach(function (s) { rv.lines[+s.dataset.xrid].id = s.value; }); f.querySelectorAll('[data-xrq]').forEach(function (s) { rv.lines[+s.dataset.xrq].qty = s.value; }); }
   document.addEventListener('change', function (e) {
     var el = e.target, d = el.dataset || {}, o;
+    if (d.xasg != null) { var aw = el.dataset.wk || add(cwk(), 7), ao = { w: {} }; ao.w[aw] = { who: el.value.trim(), at: Date.now(), by: A.who() }; A.save('update', 'foh_config/barassign', ao); A.toast(el.value.trim() ? el.value.trim() + ' has the count for the week of ' + fmt(add(aw, 1)) : 'Nobody assigned'); return; }
     if (d.xrp != null) { var r2 = num(el.value); A.save('update', 'foh_config/bar', { reorder: r2 == null ? 0.75 : r2 }); A.toast('Reorder point saved'); return; }
     if (d.xbon) { o = { on: {} }; o.on[d.xbon] = el.value === '' ? null : +el.value; A.save('update', 'foh_batchlog/' + cwk(), o); return; }
     if (d.xsz || d.xven) { var p = (d.xsz || d.xven).split(':'), g = groups(), it = g[+p[0]] && g[+p[0]].items[+p[1]]; if (!it) return; var v = el.value.trim(); if (d.xsz) { if (v) it.size = v; else delete it.size; } else { if (v) it.vendor = v; else delete it.vendor; } saveList(g); return; }
@@ -290,7 +314,7 @@
   });
 
   var st = document.createElement('style');
-  st.textContent = '.xr-tbl{margin-top:8px}.xr-r{display:grid;grid-template-columns:1fr 54px 44px 74px;gap:6px;padding:5px 0;border-top:1px solid var(--line);font-size:14px;align-items:center}.xr-r>*:not(:first-child){text-align:center}.xr-h{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;border-top:0}.xi-tabs{display:flex;gap:6px;margin:4px 0 10px;position:sticky;top:calc(52px + env(safe-area-inset-top,0px));z-index:12;background:var(--bg);padding:6px 0}.xi-tabs{flex-wrap:wrap}.xi-tabs button{flex:1 1 30%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:700;font-size:14.5px}.xi-tabs button[aria-selected=true]{background:var(--cherry);border-color:var(--cherry);color:#fff}#xcount .xp-box{padding-left:0;padding-right:0}' + '.xg-wrap{display:inline-flex;width:30px;justify-content:center;flex:none}.xg-ic{width:26px;height:36px;object-fit:contain;color:var(--ink)}.xp-gl{grid-template-columns:30px 1fr 60px 60px 36px 40px!important}.xp-gl.xp-th{grid-template-columns:1fr 60px 60px 36px 40px!important;padding-left:36px}' +
+  st.textContent = '.xi-head{margin:2px 0 6px}.xi-top{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap}.xi-info{display:contents}.xi-info>b{font-size:17px;flex:1;order:0}.xi-act{order:1}.xi-top .xi-wk{order:2;flex:1 1 100%}.xi-wk>span{flex:1;text-align:center;white-space:nowrap}.xi-top .sub{order:3;flex:1 1 100%}.xi-act a.btn{color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:10px;background:var(--surface)}.xi-wk{font-weight:700;color:var(--cherry);font-size:15px;display:flex;align-items:center;gap:6px;margin:2px 0}.xi-wk button{min-width:38px;height:36px;border-radius:9px;border:1px solid var(--line);background:var(--surface);font-size:20px;font-weight:700;color:var(--ink)}.xi-wk .xi-now{font-size:12.5px;padding:0 8px}body.xi-off .xp-box[data-xptab="count"]{display:none}.xi-act{display:flex;gap:6px;flex:none}.xi-act .btn{min-height:40px;padding:0 10px;font-size:13px;display:inline-flex;align-items:center}.xi-asg{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13.5px;color:var(--muted)}.xi-asg input{flex:1;min-width:0;min-height:40px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:6px 10px;font-size:15px;color:var(--ink)}.xs-link{display:block;font-size:12.5px;word-break:break-all;color:var(--muted);margin-top:4px}.xs-link[hidden]{display:none}.xr-tbl{margin-top:8px}.xr-r{display:grid;grid-template-columns:1fr 54px 44px 74px;gap:6px;padding:5px 0;border-top:1px solid var(--line);font-size:14px;align-items:center}.xr-r>*:not(:first-child){text-align:center}.xr-h{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;border-top:0}.xi-tabs{display:flex;gap:6px;margin:4px 0 10px;position:sticky;top:calc(52px + env(safe-area-inset-top,0px));z-index:12;background:var(--bg);padding:6px 0}.xi-tabs{flex-wrap:wrap}.xi-tabs button{flex:1 1 30%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:700;font-size:14.5px}.xi-tabs button[aria-selected=true]{background:var(--cherry);border-color:var(--cherry);color:#fff}#xcount .xp-box{padding-left:0;padding-right:0}' + '.xg-wrap{display:inline-flex;width:30px;justify-content:center;flex:none}.xg-ic{width:26px;height:36px;object-fit:contain;color:var(--ink)}.xp-gl{grid-template-columns:30px 1fr 60px 60px 36px 40px!important}.xp-gl.xp-th{grid-template-columns:1fr 60px 60px 36px 40px!important;padding-left:36px}' +
     '.xp-sz span{flex:1;min-width:0;font-size:14px}.xp-sz select{width:96px;flex:none}.xp-sz input{width:120px;flex:none!important}.xp-ctab{display:flex;gap:6px;margin:6px 0}.xp-ctab button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:700}.xp-ctab button[aria-selected=true]{background:var(--cherry);color:#fff;border-color:var(--cherry)}' +
     '.xp-box .card .xp-row:first-of-type{border-top:0}.xp-box select{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px;min-height:42px;font-size:15px;color:var(--ink)}';
   document.head.appendChild(st);

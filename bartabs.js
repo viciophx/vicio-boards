@@ -100,7 +100,16 @@
         var keep = ord.map(function (i) { return c[i]; }); c.forEach(function (x) { x.remove(); }); keep.forEach(function (x) { r.appendChild(x); }); });
     });
   }
-  function apply() { beers(); foldPhase(); coolerCols(); staffLabels(); if (ONLY) { isolate(); hideBarBeers(); } else fold(); }
+  /* Who has the count (Dec 9 2026): the Beverage Director assigns it on his page (config/barassign). Shown on the iPad
+     note and on the count link. */
+  var ASG = {}, asgWatch = false;
+  function asgNote() {
+    if (!asgWatch && typeof watchDoc === 'function') { asgWatch = true; try { watchDoc('config/barassign', function (d) { ASG = (d && d.w) || {}; }); } catch (e) {} }
+    var wk = (typeof ui !== 'undefined' && ui.week) || ''; if (STAFF) { var dd = dpart(sdraft().date || today()); dd.setDate(dd.getDate() - dd.getDay()); wk = ymd(dd); }
+    var who = ASG[wk] && ASG[wk].who, t = who ? 'This count is assigned to ' + who + '.' : '';
+    [].slice.call(document.querySelectorAll('.x-barmoved, .x-only')).forEach(function (h) { var n = h.querySelector('.x-asg'); if (!n) { n = document.createElement('p'); n.className = 'x-asg'; h.insertBefore(n, h.children[1] || null); } if (n.textContent !== t) n.textContent = t; n.hidden = !t; });
+  }
+  function apply() { beers(); foldPhase(); coolerCols(); staffLabels(); asgNote(); if (ONLY) { isolate(); hideBarBeers(); } else fold(); }
   /* Count now, save at the end (Dec 8 2026, Eric: "I don't want to reload the page every time we click on something. Just
      save my entry and have a submit or save button at the very bottom."). Each bottle entry stays on this device (it
      survives a reload) and nothing goes to the sheet until Save or Submit at the bottom. Submit sends every entry, then
@@ -195,6 +204,7 @@
     '.x-dbar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:900;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 14px;border-radius:14px;background:#2A1D08;border:1px solid #F5A524;color:#FDE7C2;box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:15px}.x-dbar span{flex:1 1 200px}.x-dbar .btn{min-height:44px}.x-dsave{margin:14px 0 4px;padding:14px 16px;border-radius:14px;border:2px solid #F5A524;background:var(--bg,#000)}.x-dsave b{font-size:16px}' +
     '.x-keep{grid-column:1/-1!important;width:auto!important;max-width:none!important;min-width:0}.x-only{grid-column:1/-1;display:grid;gap:2px;padding:14px 4px 6px}.x-only b{font-size:20px}.x-only span{opacity:.75;font-size:14px}.x-phase{margin-top:10px;border-top:1px solid var(--line,#2E2E34)}.x-phase>summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center}.x-phase>summary::-webkit-details-marker{display:none}.x-phase>summary p.grp{flex:1;margin:0}.x-phase>summary p.grp span:first-child::after{content:" \\25BE";opacity:.6}.x-phase:not([open])>summary p.grp span:first-child::after{content:" \\25B8"}' +
     '.x-sdate{display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:600;font-size:15px}.x-sdate input{min-height:44px;font-size:16px;border-radius:10px;border:1px solid var(--line,#2E2E34);background:var(--bg,#000);color:inherit;padding:0 10px}.x-ssent{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:#123322;color:#9BE3B8;font-weight:700}body.x-staff .x-mail,body.x-staff .x-sub a[href^="mailto"],body.x-staff [data-bsreopen]{display:none!important}' +
+    '.x-asg{margin:0;font-weight:700;color:#F5A524}' +
     '.x-cool{width:100%}.x-cool th,.x-cool td{padding-left:6px;padding-right:6px}.x-cool td:first-child{width:auto}.x-cool td:nth-child(2) input{width:76px;max-width:76px;min-height:44px;font-size:17px;text-align:center}.x-cool th:nth-child(n+3),.x-cool td:nth-child(n+3){white-space:nowrap}';
   document.head.appendChild(st);
   (function start() {
