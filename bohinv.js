@@ -117,6 +117,72 @@
     return '<h2>What’s low?</h2><p class="status">One tap: low. Two taps: out. Three taps: back to fine.</p>' + nav + top + cards +
       (isMgr() ? '<p class="nav"><button type="button" class="btn" data-kedit="1">Edit pars and items</button></p>' : '');
   }
+  /* ---- Stocked / Low / Out (Eric, Dec 11 2026: "something you tap that's stocked, or it's low", plus Out) ----
+     Each item gets three buttons. Stocked is saved as prep/<date>.ok = { id: true } and clears low; Low and Out are saved
+     in prep/<date>.low as before (and fill the old on-hand number the same way), so the Today card, the prep list and
+     Colette's Board read them unchanged. Not tapped yet = not checked. PREVIEW: on only where kitchen.html?inv=new was
+     opened once on that device (?inv=old turns it back off), until Eric says to turn it on for every iPad. */
+  var INVNEW = false; try { var qm = /[?&]inv=(new|old)/.exec(location.search); if (qm) localStorage.setItem('vicio_inv_new', qm[1] === 'new' ? '1' : '0'); INVNEW = localStorage.getItem('vicio_inv_new') === '1'; } catch (e) {}
+  function es() { try { return typeof lang === 'function' ? lang() === 'es' : ui.lang === 'es'; } catch (e) { return false; } }
+  function L(en, sp) { return es() ? sp : en; }
+  function stOf(day, id) { var lo = (day.low || {})[id]; if (lo === 'low' || lo === 'out') return lo; return (day.ok || {})[id] ? 'ok' : ''; }
+  function lowView2() {
+    var d = pDay(), day = pDoc(), groups = kGroups(), outs = [], lows = [], all = 0, done = 0;
+    groups.forEach(function (g) { g[1].forEach(function (x) { var s = stOf(day, x[0]); all++; if (s) done++; if (s === 'out') outs.push(x[1]); else if (s === 'low') lows.push(x[1]); }); });
+    var chk = day.check && day.check.at ? day.check : null;
+    var top = '<section class="card x-lowtop' + (outs.length ? ' edge' : '') + '"><div class="cardhead"><h3>' + L('To prep', 'Para preparar') + '</h3><span class="count">' + done + ' ' + L('of', 'de') + ' ' + all + ' ' + L('checked', 'revisados') + '</span></div>' +
+      (outs.length ? '<p class="x-lowline"><b class="x-out">' + L('Out', 'Agotado') + '</b> ' + outs.map(esc).join(', ') + '</p>' : '') + (lows.length ? '<p class="x-lowline"><b class="x-lw">' + L('Low', 'Bajo') + '</b> ' + lows.map(esc).join(', ') + '</p>' : '') +
+      (!outs.length && !lows.length ? '<p class="status">' + L('Walk each station and tap Stocked, Low or Out for every item.', 'Recorre cada estación y toca Surtido, Bajo o Agotado en cada artículo.') + '</p>' : '') +
+      '<div class="nav">' + (done < all ? '<button type="button" class="btn" data-krest="all">' + L('Mark the rest Stocked', 'Marcar el resto surtido') + '</button>' : '') +
+      '<button type="button" class="btn primary" data-klowdone>' + (chk ? L('Checked again', 'Revisado otra vez') : L('Done checking', 'Terminé de revisar')) + '</button>' + (chk ? '<span class="status">' + L('Checked by ', 'Revisó ') + esc(chk.by || '') + ' ' + new Date(chk.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + '</span>' : '') + '</div></section>';
+    var cards = groups.map(function (g, gi) {
+      var n = g[1].filter(function (x) { return stOf(day, x[0]); }).length;
+      return '<section class="card"><div class="cardhead"><h3>' + esc(g[0]) + '</h3><span class="count">' + n + ' ' + L('of', 'de') + ' ' + g[1].length + '</span>' + (n < g[1].length ? '<button type="button" class="btn small" data-krest="' + gi + '">' + L('Rest stocked', 'Resto surtido') + '</button>' : '') + '</div><div class="x-sgrid">' + g[1].map(function (x) {
+        var s = stOf(day, x[0]), src = picFor(x[0], x[1]);
+        var b = function (v, en, sp) { return '<button type="button" class="x-sb ' + v + (s === v ? ' on' : '') + '" data-kset="' + esc(x[0]) + '|' + v + '" aria-pressed="' + (s === v) + '">' + L(en, sp) + '</button>'; };
+        return '<div class="x-srow' + (s ? ' ' + s : '') + '">' + (src ? '<img src="' + src + '" alt="">' : '<span class="x-nopic"></span>') + '<b>' + esc(x[1]) + '</b><div class="x-sbs">' + b('ok', 'Stocked', 'Surtido') + b('low', 'Low', 'Bajo') + b('out', 'Out', 'Agotado') + '</div></div>';
+      }).join('') + '</div></section>';
+    }).join('');
+    var nav = typeof prepNav === 'function' ? prepNav() : '';
+    return '<h2>' + L('Prep check', 'Revisión de prep') + '</h2><p class="status">' + L('Tap Stocked, Low or Out. What is Low or Out goes on the prep list.', 'Toca Surtido, Bajo o Agotado. Lo bajo o agotado va a la lista de prep.') + '</p>' + nav + top + cards +
+      (isMgr() ? '<p class="nav"><button type="button" class="btn" data-kedit="1">Edit pars and items</button></p>' : '');
+  }
+  function setSt(day, d, ids, v) {
+    var lo = {}, o = {}, ok = {};
+    ids.forEach(function (id) {
+      var par = null; try { par = parOf(id); } catch (x) {} par = par == null || par === '' || isNaN(+par) ? null : +par;
+      lo[id] = v === 'ok' ? null : v; ok[id] = v === 'ok' ? true : null;
+      o[id] = v === 'out' ? 0 : v === 'low' ? (par != null ? Math.round(par * 5) / 10 : 0.5) : (par != null ? par : null);
+    });
+    day.low = Object.assign({}, day.low, lo); day.oh = Object.assign({}, day.oh, o); day.ok = Object.assign({}, day.ok, ok);
+    save('prep/' + d, { low: lo, oh: o, ok: ok }); render();
+  }
+  document.addEventListener('click', function (e) {
+    if (!INVNEW) return;
+    var t = e.target.closest && e.target.closest('[data-kset],[data-krest]'); if (!t) return;
+    e.preventDefault(); e.stopPropagation();
+    var d = pDay(); S.prep = S.prep || {}; var day = S.prep[d] = Object.assign({}, S.prep[d]);
+    if (t.dataset.kset) {
+      var now0 = Date.now(); if (lastTap.id === t.dataset.kset && now0 - lastTap.t < 700) return; lastTap = { id: t.dataset.kset, t: now0 };
+      var pr = t.dataset.kset.split('|'), id = pr[0], v = pr[1];
+      if (stOf(day, id) === v) v = '';   /* tapping the lit button again clears it */
+      if (!v) { var lo = {}, ok = {}; lo[id] = null; ok[id] = null; day.low = Object.assign({}, day.low, lo); day.ok = Object.assign({}, day.ok, ok); save('prep/' + d, { low: lo, ok: ok }); render(); return; }
+      setSt(day, d, [id], v); return;
+    }
+    var gs = kGroups(), list = t.dataset.krest === 'all' ? gs : [gs[+t.dataset.krest]].filter(Boolean), ids = [];
+    list.forEach(function (g) { g[1].forEach(function (x) { if (!stOf(day, x[0])) ids.push(x[0]); }); });
+    if (ids.length) setSt(day, d, ids, 'ok');
+  }, true);
+  var st2 = document.createElement('style');
+  st2.textContent = '.x-sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px 18px}' +
+    '.x-srow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;border:2px solid var(--line,#D8D2CA);background:var(--surface,#fff)}' +
+    '.x-srow img,.x-srow .x-nopic{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;background:rgba(127,127,127,.15)}.x-srow>b{flex:1;min-width:0;font-size:16px;line-height:1.2}' +
+    '.x-srow.ok{border-color:#2EA043}.x-srow.low{border-color:#F5A524;background:rgba(245,165,36,.12)}.x-srow.out{border-color:#E5484D;background:rgba(229,72,77,.14)}' +
+    '.x-sbs{flex:none;display:flex;gap:6px}.x-sb{min-width:76px;min-height:52px;padding:0 10px;border-radius:12px;border:2px solid var(--line,#D8D2CA);background:var(--bg,#fff);color:var(--ink,inherit);font:700 15px system-ui,-apple-system,sans-serif;cursor:pointer}' +
+    '.x-sb.ok.on{background:#2EA043;border-color:#2EA043;color:#fff}.x-sb.low.on{background:#F5A524;border-color:#F5A524;color:#1a1a1a}.x-sb.out.on{background:#E5484D;border-color:#E5484D;color:#fff}' +
+    '.x-lowtop .nav{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.card .cardhead .btn.small{margin-left:8px}' +
+    '@media(max-width:520px){.x-srow{flex-wrap:wrap}.x-sbs{width:100%}.x-sb{flex:1;min-width:0}}';
+  document.head.appendChild(st2);
   var lastTap = { id: '', t: 0 };
   document.addEventListener('click', function (e) {
     var t = e.target.closest && e.target.closest('[data-klow],[data-klowdone],[data-kedit]'); if (!t) return;
@@ -138,7 +204,7 @@
     day.low = Object.assign({}, day.low, lo); day.oh = Object.assign({}, day.oh, o);
     save('prep/' + d, { low: lo, oh: o }); render();
   }, true);
-  function view() { if (bhJob() === 'inventory' && ui.kinvTab !== 'whole' && ui.kinvTab !== 'centrico') ui.kinvTab = 'whole'; if (NEW && ui.kinvTab === 'centrico') return tabs() + orderView(); var w = ui.kinvTab === 'whole' || (!NEW && ui.kinvTab === 'centrico'); return tabs() + (w ? (BASE ? (ui.kinvTab === 'whole' ? withFreezer(BASE()) : BASE()) : '') : (ui.kprepEdit && isMgr() ? '<p class="nav"><button type="button" class="btn" data-kedit="0">Back to What’s low</button></p>' + prepCount() : lowView())); }
+  function view() { if (bhJob() === 'inventory' && ui.kinvTab !== 'whole' && ui.kinvTab !== 'centrico') ui.kinvTab = 'whole'; if (NEW && ui.kinvTab === 'centrico') return tabs() + orderView(); var w = ui.kinvTab === 'whole' || (!NEW && ui.kinvTab === 'centrico'); return tabs() + (w ? (BASE ? (ui.kinvTab === 'whole' ? withFreezer(BASE()) : BASE()) : '') : (ui.kprepEdit && isMgr() ? '<p class="nav"><button type="button" class="btn" data-kedit="0">Back to What’s low</button></p>' + prepCount() : (INVNEW ? lowView2() : lowView()))); }
   /* Whole product and From Céntrico share the Saturday count; each shows only its own areas. */
   function split() {
     if (ui.tab !== 'inventory' || (ui.kinvTab !== 'whole' && (NEW || ui.kinvTab !== 'centrico'))) { Array.prototype.forEach.call(document.querySelectorAll('.x-khide'), function (x) { x.classList.remove('x-khide'); }); return; }
