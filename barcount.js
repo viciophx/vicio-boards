@@ -303,6 +303,7 @@
     setVal(id, sp.full + f === 0 && sp.none ? 0 : sp.full + f);
   }, true);
   (function () { var st = document.createElement('style'); st.textContent =
+    'body.x-bcwait [data-fold="sec_bar"]>:not(summary):not(.x-bcload),body.x-bcwait [data-fold="sec_inv_beer"]>:not(summary):not(.x-bcload){display:none!important}.x-bcload{margin:0;padding:18px 6px;font-size:16px;color:var(--muted,#A1A1AA)}' +
     '.x-tc{display:flex;align-items:center;gap:10px;justify-content:flex-end}.x-tcb{cursor:ns-resize;color:var(--ink,#EDEDF0);touch-action:none;user-select:none;-webkit-user-select:none;border-radius:10px;padding:2px 4px;background:var(--bg,#000);border:1px solid var(--line,#2E2E34)}' +
     '.x-tcb.x-tcbs{border:0;background:none;padding:0}.x-shp{position:relative;height:132px;display:inline-block}.x-shpo{display:block;height:132px;width:auto}.x-shpl{position:absolute;inset:0;-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;pointer-events:none}.x-shpf{position:absolute;left:0;right:0;bottom:0;background:#D9A441;opacity:.92}' +
     '.x-tc{flex-wrap:wrap}.x-tcr{order:3;flex:1 0 100%;width:100%;max-width:240px;height:40px;margin:2px 0 0;accent-color:#D9A441;touch-action:pan-y;-webkit-appearance:none;appearance:none;background:transparent}' +
@@ -313,12 +314,30 @@
     '.x-par{display:flex;align-items:center;gap:6px;margin-top:6px;font:600 11px system-ui,-apple-system,sans-serif;color:var(--muted,#A1A1AA);text-transform:uppercase;letter-spacing:.04em}.x-par input{width:64px;min-height:34px;color:var(--cherry,#E5484D)}.x-par,.x-par b{color:var(--cherry,#E5484D)}.x-par b{font-size:16px}.x-par svg{flex:none}' +
     '[data-fold="sec_bar"] td.x-cnt{text-align:left}[data-fold="sec_bar"] .x-tc{justify-content:flex-start}.x-flag{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}.x-fbtn{min-height:30px;padding:2px 10px;font-size:12px}.x-fnote{font-size:12px;color:var(--muted,#A1A1AA)}.x-need{margin:4px 0 8px;font-weight:600}.x-dblnote{margin:4px 0 8px;font-size:13px;color:var(--muted,#A1A1AA)}.x-dbl{font-weight:500;text-transform:none;letter-spacing:0;opacity:.8}.x-blv{display:flex;flex-wrap:wrap;gap:5px}.x-blb{display:inline-flex;flex-direction:column;align-items:center;gap:1px;min-height:48px;min-width:50px;padding:4px 6px;border-radius:9px;border:1px solid var(--line,#2E2E34);background:var(--bg,#000);color:var(--ink,#EDEDF0);cursor:pointer}.x-blb small{font:600 10px/1 system-ui,-apple-system,sans-serif}.x-blb.on{background:var(--good,#1F7A4D);border-color:var(--good,#1F7A4D);color:#fff}.x-blb.make{color:var(--cherry,#E5484D)}.x-blb.make.on{background:var(--cherry,#8B1E1E);border-color:var(--cherry,#8B1E1E);color:#fff}'; document.head.appendChild(st); })();
 
+  /* Dec 17 2026, Eric (Justin: "this link is glitching and repopulated a lot of things I had deleted"): the count drew the
+     old built-in list first and switched to the saved list only once the sheet answered, which on a phone took seconds.
+     Now each device keeps the last saved list (localStorage vicio_barlist_cache) and opens straight to it. With no copy
+     yet, the bar count and beer cooler sections say "Loading the bar list" until the sheet answers (15 s at most, then
+     the built-in list shows as before). Nothing is written to the sheet. */
+  var LREADY = false, LKEY = 'vicio_barlist_cache';
+  function cacheList(d) { try { localStorage.setItem(LKEY, JSON.stringify({ groups: d.groups, at: d.at || null })); } catch (e) {} }
+  function waitNote() {
+    var on = !LREADY; document.body.classList.toggle('x-bcwait', on);
+    ['sec_bar', 'sec_inv_beer'].forEach(function (k) {
+      var sec = document.querySelector('[data-fold="' + k + '"]'); if (!sec) return;
+      var n = sec.querySelector(':scope > .x-bcload');
+      if (on && !n) { n = document.createElement('p'); n.className = 'x-bcload'; n.textContent = 'Loading the bar list\u2026'; var sm = sec.querySelector(':scope > summary'); if (sm) sm.after(n); else sec.prepend(n); }
+      if (!on && n) n.remove();
+    });
+  }
   (function start() {
     if (!apply() || typeof render !== 'function') return setTimeout(start, 200);
+    try { var c0 = JSON.parse(localStorage.getItem(LKEY) || 'null'); if (c0 && Array.isArray(c0.groups) && c0.groups.length) { applyDb(c0.groups); LREADY = true; } } catch (e) {}
+    setTimeout(function () { if (!LREADY) { LREADY = true; try { render(); } catch (e) {} } }, 15000);
     setTimeout(function () { try { setPars(); } catch (e) {} }, 4000);
-    try { if (typeof watchDoc === 'function') watchDoc('config/barlist', function (d) { if (d && Array.isArray(d.groups) && d.groups.length) { applyDb(d.groups); render(); } }); } catch (e) {}
+    try { if (typeof watchDoc === 'function') watchDoc('config/barlist', function (d) { if (d && Array.isArray(d.groups) && d.groups.length) { applyDb(d.groups); cacheList(d); LREADY = true; render(); } }); } catch (e) {}
     try { if (typeof watchCol === 'function') watchCol('barrecv', function (o) { RECV = o || {}; render(); }); } catch (e) {}
-    var r0 = render; render = function () { try { aliasRdv(); } catch (e) {} var out = r0.apply(this, arguments); try { tapCount(); } catch (e) {} try { batchLevels(); } catch (e) {} try { relayout(); } catch (e) {} try { checks(); } catch (e) {} return out; };
+    var r0 = render; render = function () { try { aliasRdv(); } catch (e) {} var out = r0.apply(this, arguments); try { tapCount(); } catch (e) {} try { batchLevels(); } catch (e) {} try { relayout(); } catch (e) {} try { checks(); } catch (e) {} try { waitNote(); } catch (e) {} return out; };
     render();
   })();
 })();

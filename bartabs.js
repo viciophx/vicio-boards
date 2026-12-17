@@ -79,7 +79,9 @@
   }
   function beers() {
     if (beerWatch || typeof watchDoc !== 'function' || typeof COUNTFORMS === 'undefined') return; beerWatch = true;
-    try { watchDoc('config/barlist', function (d) {
+    /* Dec 17 2026: start from this device's copy of the last saved list (kept by barcount.js), so the cooler count does
+       not show the old built-in beers while the sheet loads. */
+    function onList(d) {
       var gs = d && Array.isArray(d.groups) ? d.groups.filter(coolerGroup) : []; if (!gs.length) return;
       var f = COUNTFORMS.find(function (x) { return x.id === 'inv_beer'; }); if (!f) return;
       var par = ((typeof S !== 'undefined' && S.barcfg) || {}).par || {};
@@ -90,7 +92,9 @@
         return [out ? 'Phasing out' : beer ? 'Beer cooler' : g.name, g.items.map(function (b) { var p = par[b.id]; return [b.id, b.name, 'pieces', '', out ? 0 : beer ? 32 : (p == null || p === '' ? null : +p)]; })]; });
       f.desc = 'Count every beer, mixer and N/A in the cooler in individual pieces. Par is 32 for every beer.';
       setTimeout(function () { try { render(); } catch (e) {} }, 0);
-    }); } catch (e) {}
+    }
+    try { var c0 = JSON.parse(localStorage.getItem('vicio_barlist_cache') || 'null'); if (c0 && Array.isArray(c0.groups)) onList(c0); } catch (e) {}
+    try { watchDoc('config/barlist', onList); } catch (e) {}
     if (!beers.tick) beers.tick = setInterval(function () { var p = ((typeof S !== 'undefined' && S.barcfg) || {}).par; if (p && beerSig && beerSig.indexOf(JSON.stringify(p)) < 0) { beerWatch = false; beerSig = ''; beers(); } }, 6000);
   }
   function hideBarBeers() { document.querySelectorAll('[data-fold="sec_bar"] details.fold[data-fold="inv_beers"],[data-fold="sec_bar"] details.fold[data-fold="inv_beer"],[data-fold="sec_bar"] details.fold[data-fold^="inv_cooler"]').forEach(function (d) { if (!d.hidden) d.hidden = true; }); }
