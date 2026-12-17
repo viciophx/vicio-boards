@@ -43,11 +43,14 @@
     var keep = secs(); if (!keep.length) return;
     if (keep.length === 2 && keep[1].parentNode === keep[0].parentNode && (keep[1].compareDocumentPosition(keep[0]) & Node.DOCUMENT_POSITION_FOLLOWING)) keep[0].parentNode.insertBefore(keep[1], keep[0].nextSibling);
     keep.forEach(function (s) { if (!s.open) s.open = true; });
+    /* Dec 17 2026, Eric: on the bar count link the Online orders button blinked. This hid it with hidden=true once a
+       second and the orders script showed it again each time. Everything outside the count is now hidden with a class
+       (x-bchide, display:none) that other scripts do not touch. */
     var mark = new Set(); keep.forEach(function (s) { for (var n = s; n && n !== document.body; n = n.parentElement) mark.add(n); });
     mark.forEach(function (n) {
-      if (n.hidden) n.hidden = false; n.classList.add('x-keep');
+      if (n.hidden) n.hidden = false; n.classList.remove('x-bchide'); n.classList.add('x-keep');
       var p = n.parentElement; if (!p) return;
-      [].slice.call(p.children).forEach(function (c) { if (!mark.has(c) && !/^(SCRIPT|STYLE|LINK)$/.test(c.tagName) && !c.classList.contains('x-only') && !c.hidden && !(c.closest && c.closest('.x-vpanel,[data-xvlive]'))) c.hidden = true; });
+      [].slice.call(p.children).forEach(function (c) { if (!mark.has(c) && !/^(SCRIPT|STYLE|LINK)$/.test(c.tagName) && !c.classList.contains('x-only') && !c.classList.contains('x-bchide') && !(c.closest && c.closest('.x-vpanel,[data-xvlive]'))) c.classList.add('x-bchide'); });
     });
     if (!document.querySelector('.x-only')) {
       var h = document.createElement('div'); h.className = 'x-only';
@@ -216,6 +219,7 @@
   st.textContent = '.x-barmoved{padding:12px 0;display:grid;gap:10px;justify-items:start}.x-barmoved p{margin:0}.x-barmoved .btn{display:inline-flex;align-items:center;min-height:48px;padding:0 18px;border-radius:12px;background:var(--cherry,#8B1E1E);color:#fff;font-weight:700;text-decoration:none}' +
     '.x-dbar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:900;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 14px;border-radius:14px;background:#2A1D08;border:1px solid #F5A524;color:#FDE7C2;box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:15px}.x-dbar span{flex:1 1 200px}.x-dbar .btn{min-height:44px}.x-dsave{margin:14px 0 4px;padding:14px 16px;border-radius:14px;border:2px solid #F5A524;background:var(--bg,#000)}.x-dsave b{font-size:16px}' +
     '.x-keep{grid-column:1/-1!important;width:auto!important;max-width:none!important;min-width:0}.x-only{grid-column:1/-1;display:grid;gap:2px;padding:14px 4px 6px}.x-only b{font-size:20px}.x-only span{opacity:.75;font-size:14px}.x-phase{margin-top:10px;border-top:1px solid var(--line,#2E2E34)}.x-phase>summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center}.x-phase>summary::-webkit-details-marker{display:none}.x-phase>summary p.grp{flex:1;margin:0}.x-phase>summary p.grp span:first-child::after{content:" \\25BE";opacity:.6}.x-phase:not([open])>summary p.grp span:first-child::after{content:" \\25B8"}' +
+    '.x-bchide{display:none!important}' +
     '.x-sdate{display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:600;font-size:15px}.x-sdate input{min-height:44px;font-size:16px;border-radius:10px;border:1px solid var(--line,#2E2E34);background:var(--bg,#000);color:inherit;padding:0 10px}.x-ssent{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:#123322;color:#9BE3B8;font-weight:700}body.x-staff .x-mail,body.x-staff .x-sub a[href^="mailto"],body.x-staff [data-bsreopen]{display:none!important}' +
     '.x-test{font-style:normal;font-size:12px;letter-spacing:.06em;background:#F5A524;color:#000;border-radius:6px;padding:2px 7px;margin-left:6px;vertical-align:middle}body.x-testing{box-shadow:inset 0 0 0 4px #F5A524}' +
     '.x-asg{margin:0;font-weight:700;color:#F5A524}' +

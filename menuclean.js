@@ -26,9 +26,12 @@
     try { if (typeof ui !== 'undefined' && ui.dSel === 'vegas_bomb') ui.dSel = 'n27_daiquiri'; } catch (e) {}
     return (done.drinks = true);
   }
+  /* Dec 17 2026, Eric: the bar count page (foh.html?barcount) was shaking. The drinks list never loads there, so this kept
+     waiting for it and redrew the whole page five times a second for 30 seconds. Now it redraws only when a clean-up
+     has just happened. */
   (function start(n) {
-    var a = count(), b = drinks();
-    if (a || b) { try { render(); } catch (e) {} }
+    var c0 = done.count, d0 = done.drinks, a = count(), b = drinks();
+    if ((a && !c0) || (b && !d0)) { try { render(); } catch (e) {} }
     if ((!a || !b) && n < 150) setTimeout(function () { start(n + 1); }, 200);
   })(0);
 })();
