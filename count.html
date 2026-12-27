@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vicio inventory count</title>
+<!-- Vicio inventory count forms (Eric, Dec 26 2026). "Can we make it where Chef doesn't need a Claude account?"
+     One page, no sign-in: pick a form, type the counts, Submit. Needs only the team PIN (the same one the boards use,
+     remembered on the device). Each submission is saved to the shared Vicio sheet as its own record:
+       invcount/<date>_<form>_<time>  =  {form, date 'YYYY-MM-DD', submittedAt ISO, countedBy, source:'count page',
+         items:[{k, item, location, unit, full, loose}], temps:[{unit, temp}], undated, undatedWhat, orderNow, missing}
+     Colette's Board reads those records on its Inventory page. What is typed stays on the device until Submit, so a
+     reload or lost signal does not lose a count. With no sheet address (config.js missing) the page runs as a preview and
+     saves nothing. Link straight to one form with count.html?form=basement (storage, restaurant, centrico, attic, beer). -->
+<style>
+:root{--bg:#0E0E10;--surface:#1B1B20;--line:#2E2E36;--ink:#F2F2F4;--muted:#A1A1AA;--accent:#E0575A;--good:#3FB950;--warn:#F5A524;--bad:#E5484D}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:820px;margin:0 auto;padding:16px 14px calc(110px + env(safe-area-inset-bottom,0px))}
+h1{font-size:26px;margin:4px 0 2px}h2{font-size:24px;margin:0}h3{font-size:17px;margin:0;text-transform:uppercase;letter-spacing:.03em}
+.muted{color:var(--muted);font-size:14.5px;margin:4px 0 0}.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px}
+.btn{appearance:none;border:0;border-radius:999px;background:var(--accent);color:#fff;font:700 16px system-ui,-apple-system,sans-serif;min-height:50px;padding:0 22px;cursor:pointer}
+.btn.ghost{background:none;border:1.5px solid var(--line);color:var(--ink)}.btn:disabled{opacity:.5}
+.forms{display:grid;gap:12px}.fcard{display:flex;gap:12px;align-items:center;justify-content:space-between}.fcard b{font-size:19px;text-transform:uppercase;letter-spacing:.03em}
+.pill{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--muted);margin-left:6px;vertical-align:middle}.pill.good{color:var(--good);border-color:var(--good)}.pill.warn{color:var(--warn);border-color:var(--warn)}
+.head{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.head>div{flex:1;min-width:200px}
+label.f{display:block;font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+input,textarea{width:100%;margin-top:5px;min-height:48px;padding:8px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:17px}
+textarea{min-height:70px}input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+.two{display:flex;gap:12px;flex-wrap:wrap}.two>label{flex:1 1 160px}
+details.sec>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px}details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary h3::before{content:"\2212  ";color:var(--muted)}details.sec:not([open])>summary h3::before{content:"+  "}details.sec[open]>summary{margin-bottom:6px}
+.row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.row>b{flex:1;min-width:0;font-size:16.5px}
+.row label{flex:none;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}.row input{flex:none;width:82px;margin:0;text-align:center;font-size:19px;font-weight:700;padding:0 4px}
+.row .u{width:84px;font-size:13px;color:var(--muted)}
+.chk{display:flex;align-items:center;gap:10px;font-size:16px}.chk input{width:24px;height:24px;min-height:0;margin:0}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));background:rgba(14,14,16,.94);border-top:1px solid var(--line);display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;backdrop-filter:blur(6px)}
+.bar .btn{flex:1 1 220px;max-width:420px}.note{font-size:13.5px;color:var(--muted)}
+.banner{background:#3a2a08;border:1px solid var(--warn);color:#FFD68A;border-radius:12px;padding:10px 14px;margin-top:10px;font-size:14.5px}.banner.bad{background:#3a1114;border-color:var(--bad);color:#FFB3B5}.banner.good{background:#0f2a16;border-color:var(--good);color:#A6E9B4}
+#pin{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.75)}#pin form{width:min(100%,360px);background:var(--surface);border:1px solid var(--line);border-top:8px solid var(--accent);border-radius:14px;padding:22px}
+#pin input{font-size:28px;letter-spacing:.2em;text-align:center}
+@media(max-width:520px){.row{flex-wrap:wrap}.row>b{flex:1 1 100%}.row label{flex:1}.row input{flex:1;width:auto}.row .u{width:auto}.fcard{flex-direction:column;align-items:stretch}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script src="config.js"></script>
+<script src="invforms.js"></script>
+<script>
+(function(){
+  'use strict';
+  var F=window.VICIO_INVFORMS||{forms:[],temps:{},items:[]},API=window.VICIO_API||'',DEMO=!API;
+  var SLUG={basement:'JmrCgujm',storage:'T0Kl8jH7',restaurant:'JUgGc08a',centrico:'hRXNB6lj',attic:'JWI7pRYo',beer:'ET1oXkIH'};
+  var app=document.getElementById('app');
+  function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}return null}
+  function esc(v){return String(v==null?'':v).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  /* Phoenix has no daylight time: the date is UTC minus 7 hours */
+  function today(){return new Date(Date.now()-7*3600e3).toISOString().slice(0,10)}
+  function nice(d){return new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'})}
+  var drafts={},shut={},last={};
+  try{drafts=JSON.parse(ls('vicio_count_drafts')||'{}')||{}}catch(e){}
+  try{shut=JSON.parse(ls('vicio_count_shut')||'{}')||{}}catch(e){}
+  try{last=JSON.parse(ls('vicio_count_last')||'{}')||{}}catch(e){}
+  function draft(f){return drafts[f]=drafts[f]||{v:{},by:ls('vicio_count_name')||'',temps:{},undated:false,undatedWhat:'',orderNow:'',missing:''}}
+  function keep(){ls('vicio_count_drafts',JSON.stringify(drafts))}
+  function started(f){var d=drafts[f];return !!d&&Object.keys(d.v||{}).some(function(k){var v=d.v[k]||{};return (v.full!=null&&v.full!=='')||(v.loose!=null&&v.loose!=='')})}
+  var cur='',flash='';
+  (function(){var m=/[?&]form=([a-z]+)/i.exec(location.search);if(m&&SLUG[m[1].toLowerCase()])cur=SLUG[m[1].toLowerCase()]})();
+  function home(){
+    return '<h1>Vicio inventory count</h1><p class="muted">Pick a form, type what is on hand, and tap Submit. '+esc(nice(today()))+'.</p>'+
+      (DEMO?'<div class="banner">Preview: this copy is not connected to the sheet. You can try the forms; nothing is saved.</div>':'')+(flash?'<div class="banner good">'+esc(flash)+'</div>':'')+
+      '<div class="forms">'+F.forms.map(function(f){var n=F.items.filter(function(i){return i.form===f[0]}).length,l=last[f[0]];
+        return '<div class="card fcard"><div><b>'+esc(f[1])+'</b>'+(l?'<span class="pill good">Sent '+esc(nice(l.date))+' · '+esc(l.by)+'</span>':'')+(started(f[0])?'<span class="pill warn">Draft started</span>':'')+'<p class="muted">'+esc(f[2])+' '+n+' items.</p></div><button class="btn" data-open="'+esc(f[0])+'">'+(started(f[0])?'Keep counting':'Start')+'</button></div>'}).join('')+'</div>';
+  }
+  function form(fid){
+    var f=F.forms.filter(function(x){return x[0]===fid})[0],items=F.items.filter(function(i){return i.form===fid}),d=draft(fid),locs=[];
+    items.forEach(function(i){var l=i.loc||'Other';if(locs.indexOf(l)<0)locs.push(l)});
+    var cap=function(u){u=u||'Count';return u.charAt(0).toUpperCase()+u.slice(1)};
+    var box=function(attr,k,val,lab,name){return '<label>'+esc(lab)+'<input type="number" min="0" step="any" inputmode="decimal" '+attr+'="'+esc(k)+'" value="'+esc(val==null?'':val)+'" aria-label="'+esc(name+', '+lab)+'"></label>'};
+    return '<div data-form="'+esc(fid)+'"><div class="head"><button class="btn ghost" data-back>‹ All forms</button><div><h2>'+esc(f[1])+' count</h2></div><span class="pill" data-n></span></div>'+
+      '<p class="muted">'+esc(f[2])+' Leave a line blank if you did not count it. Use tenths for part of one (0.5 is half).</p>'+
+      (DEMO?'<div class="banner">Preview: nothing is saved from this copy.</div>':'')+'<div data-err></div>'+
+      '<div class="card"><label class="f">Counted by<input type="text" data-by value="'+esc(d.by)+'" placeholder="Your first name" autocomplete="given-name"></label>'+
+        ((F.temps[fid]||[]).length?'<div class="two" style="margin-top:12px">'+F.temps[fid].map(function(u){return '<label class="f">'+esc(u)+' temp, °F<input type="number" step="any" inputmode="decimal" data-temp="'+esc(u)+'" value="'+esc(d.temps[u]==null?'':d.temps[u])+'"></label>'}).join('')+'</div>':'')+'</div>'+
+      locs.map(function(l){var li=items.filter(function(i){return (i.loc||'Other')===l});
+        return '<details class="card sec" data-sec="'+esc(fid+'|'+l)+'"'+(shut[fid+'|'+l]?'':' open')+'><summary><h3>'+esc(l)+'</h3><span class="pill">'+li.length+' items</span></summary>'+li.map(function(i){var v=d.v[i.k]||{};
+          return '<div class="row"><b>'+esc(i.item)+'</b>'+(i.one?box('data-full',i.k,v.full,cap(i.unit),i.item)+'<span class="u"></span>':box('data-full',i.k,v.full,i.fl||'Full',i.item)+box('data-loose',i.k,v.loose,i.ll||'Loose',i.item)+'<span class="u">'+(i.fl?'':esc(i.unit||''))+'</span>')+'</div>'}).join('')+'</details>'}).join('')+
+      '<div class="card"><label class="chk"><input type="checkbox" data-und'+(d.undated?' checked':'')+'>Something has no date label</label>'+
+        '<label class="f" style="margin-top:12px">Which product has no date?<input type="text" data-text="undatedWhat" value="'+esc(d.undatedWhat)+'"></label>'+
+        '<label class="f" style="margin-top:12px">Order now (we are out or about to be)<textarea data-text="orderNow">'+esc(d.orderNow)+'</textarea></label>'+
+        '<label class="f" style="margin-top:12px">Anything on the shelf that is not on this list<textarea data-text="missing">'+esc(d.missing)+'</textarea></label></div>'+
+      '<div class="bar"><button class="btn" data-submit>Submit the '+esc(f[1])+' count</button><button class="btn ghost" data-clear>Clear</button></div></div>';
+  }
+  function tally(){var w=app.querySelector('[data-form]');if(!w)return;var rows=w.querySelectorAll('.row'),k=0;[].forEach.call(rows,function(r){if([].some.call(r.querySelectorAll('input'),function(i){return i.value!==''}))k++});var n=w.querySelector('[data-n]');if(n)n.textContent=k+' of '+rows.length+' filled'}
+  function draw(){app.innerHTML=cur?form(cur):home();tally()}
+  app.addEventListener('input',function(e){var w=e.target.closest('[data-form]');if(!w)return;var d=draft(w.dataset.form),el=e.target,ds=el.dataset;
+    if(ds.full!=null){(d.v[ds.full]=d.v[ds.full]||{}).full=el.value}else if(ds.loose!=null){(d.v[ds.loose]=d.v[ds.loose]||{}).loose=el.value}
+    else if(ds.by!=null){d.by=el.value;ls('vicio_count_name',el.value)}else if(ds.temp!=null)d.temps[ds.temp]=el.value;else if(ds.text)d[ds.text]=el.value;else if(ds.und!=null)d.undated=el.checked;
+    keep();tally()});
+  app.addEventListener('toggle',function(e){var d=e.target;if(!d.dataset||!d.dataset.sec)return;if(d.open)delete shut[d.dataset.sec];else shut[d.dataset.sec]=1;ls('vicio_count_shut',JSON.stringify(shut))},true);
+  function askPin(msg){return new Promise(function(res){var w=document.createElement('div');w.id='pin';
+    w.innerHTML='<form><h2>Team PIN</h2><p class="muted">Ask a manager for it. This device remembers it.</p><input type="tel" inputmode="numeric" autocomplete="one-time-code" placeholder="PIN" aria-label="Team PIN"><p class="muted" style="color:#FFB3B5;min-height:1.4em">'+esc(msg||'')+'</p><button class="btn" style="width:100%">Enter</button></form>';
+    document.body.appendChild(w);var inp=w.querySelector('input');setTimeout(function(){inp.focus()},50);
+    w.querySelector('form').addEventListener('submit',function(ev){ev.preventDefault();var v=inp.value.trim();if(!v)return;ls('vicio_pin',v);w.remove();res(true)})})}
+  function post(body,tries){body.pin=ls('vicio_pin')||'';
+    return fetch(API,{method:'POST',body:JSON.stringify(body)}).then(function(r){return r.json()}).then(function(j){
+      if(!j.ok&&j.error==='pin'&&(tries||0)<4)return askPin(body.pin?'That PIN did not work. Try again.':'').then(function(){return post(body,(tries||0)+1)});
+      if(!j.ok)throw new Error(j.error||'failed');return j})}
+  function num(v){return v===''||v==null||isNaN(+v)?null:+v}
+  function submit(fid,btn){
+    var f=F.forms.filter(function(x){return x[0]===fid})[0],d=draft(fid),err=app.querySelector('[data-err]'),say=function(t){err.innerHTML=t?'<div class="banner bad">'+esc(t)+'</div>':'';if(t)err.scrollIntoView({block:'center'})};
+    var items=F.items.filter(function(i){return i.form===fid}).map(function(i){var v=d.v[i.k]||{};return {k:i.k,item:i.item,location:i.loc||'',unit:i.unit||'',full:num(v.full),loose:num(v.loose)}}).filter(function(i){return i.full!=null||i.loose!=null});
+    var by=(d.by||'').trim();
+    if(!by){say('Add your name at the top first.');var b=app.querySelector('[data-by]');if(b)b.focus();return}
+    if(!items.length&&!d.orderNow&&!d.missing){say('Nothing is filled in yet.');return}
+    var temps=Object.keys(d.temps||{}).filter(function(u){return num(d.temps[u])!=null}).map(function(u){return {unit:u,temp:num(d.temps[u])}});
+    var now=new Date(),date=today(),id=date+'_'+fid+'_'+now.getTime().toString(36);
+    var entry={form:fid,date:date,submittedAt:now.toISOString(),countedBy:by,source:'count page',items:items,temps:temps,undated:!!d.undated,undatedWhat:d.undatedWhat||'',orderNow:d.orderNow||'',missing:d.missing||''};
+    var done=function(){last[fid]={date:date,by:by};ls('vicio_count_last',JSON.stringify(last));delete drafts[fid];keep();flash=f[1]+' count sent: '+items.length+' items.'+(DEMO?' (Preview, not saved.)':'');cur='';draw();window.scrollTo(0,0)};
+    if(DEMO){done();return}
+    say('');btn.disabled=true;btn.textContent='Sending…';
+    post({op:'set',path:'invcount/'+id,data:entry}).then(done,function(e){btn.disabled=false;btn.textContent='Submit the '+f[1]+' count';say('It did not send'+(navigator.onLine===false?' because this device is offline':'')+'. Your numbers are still here. Check the signal and tap Submit again.')});
+  }
+  app.addEventListener('click',function(e){var b=e.target.closest('[data-open],[data-back],[data-submit],[data-clear]');if(!b)return;
+    if(b.dataset.open){cur=b.dataset.open;flash='';draw();window.scrollTo(0,0);return}
+    if(b.hasAttribute('data-back')){cur='';draw();window.scrollTo(0,0);return}
+    var fid=b.closest('[data-form]').dataset.form;
+    if(b.hasAttribute('data-clear')){if(b.dataset.armed){delete drafts[fid];keep();draw()}else{b.dataset.armed='1';b.textContent='Tap again to clear'}return}
+    submit(fid,b)});
+  draw();
+})();
+</script>
+</body>
+</html>
