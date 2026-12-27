@@ -49,7 +49,10 @@ details.sec>summary h3::before{content:"\2212  ";color:var(--muted)}details.sec:
 (function(){
   'use strict';
   var F=window.VICIO_INVFORMS||{forms:[],temps:{},items:[]},API=window.VICIO_API||'',DEMO=!API;
-  var SLUG={basement:'JmrCgujm',storage:'T0Kl8jH7',restaurant:'JUgGc08a',centrico:'hRXNB6lj',attic:'JWI7pRYo',beer:'ET1oXkIH'};
+  var SLUG={basement:'JmrCgujm',storage:'T0Kl8jH7',restaurant:'JUgGc08a',centrico:'hRXNB6lj',attic:'JWI7pRYo',beer:'ET1oXkIH',sodas:'BARSODA1'};
+  /* Dec 27 2026: the beer cooler and the sodas are bar counts. This page shows the kitchen forms; count.html?dept=bar shows the bar ones. */
+  var DEPT=/[?&]dept=bar/i.test(location.search)?'bar':'kitchen';
+  function deptOf(id){var f=F.forms.filter(function(x){return x[0]===id})[0];return (f&&f[3])||'kitchen'}
   var app=document.getElementById('app');
   function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}return null}
   function esc(v){return String(v==null?'':v).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -64,11 +67,11 @@ details.sec>summary h3::before{content:"\2212  ";color:var(--muted)}details.sec:
   function keep(){ls('vicio_count_drafts',JSON.stringify(drafts))}
   function started(f){var d=drafts[f];return !!d&&Object.keys(d.v||{}).some(function(k){var v=d.v[k]||{};return (v.full!=null&&v.full!=='')||(v.loose!=null&&v.loose!=='')})}
   var cur='',flash='';
-  (function(){var m=/[?&]form=([a-z]+)/i.exec(location.search);if(m&&SLUG[m[1].toLowerCase()])cur=SLUG[m[1].toLowerCase()]})();
+  (function(){var m=/[?&]form=([a-z]+)/i.exec(location.search);if(m&&SLUG[m[1].toLowerCase()]){cur=SLUG[m[1].toLowerCase()];DEPT=deptOf(cur)}})();
   function home(){
-    return '<h1>Vicio inventory count</h1><p class="muted">Pick a form, type what is on hand, and tap Submit. '+esc(nice(today()))+'.</p>'+
+    return '<h1>Vicio '+(DEPT==='bar'?'bar':'inventory')+' count</h1><p class="muted">Pick a form, type what is on hand, and tap Submit. '+esc(nice(today()))+'.</p>'+
       (DEMO?'<div class="banner">Preview: this copy is not connected to the sheet. You can try the forms; nothing is saved.</div>':'')+(flash?'<div class="banner good">'+esc(flash)+'</div>':'')+
-      '<div class="forms">'+F.forms.map(function(f){var n=F.items.filter(function(i){return i.form===f[0]}).length,l=last[f[0]];
+      '<div class="forms">'+F.forms.filter(function(f){return (f[3]||'kitchen')===DEPT}).map(function(f){var n=F.items.filter(function(i){return i.form===f[0]}).length,l=last[f[0]];
         return '<div class="card fcard"><div><b>'+esc(f[1])+'</b>'+(l?'<span class="pill good">Sent '+esc(nice(l.date))+' · '+esc(l.by)+'</span>':'')+(started(f[0])?'<span class="pill warn">Draft started</span>':'')+'<p class="muted">'+esc(f[2])+' '+n+' items.</p></div><button class="btn" data-open="'+esc(f[0])+'">'+(started(f[0])?'Keep counting':'Start')+'</button></div>'}).join('')+'</div>';
   }
   function form(fid){
@@ -83,7 +86,7 @@ details.sec>summary h3::before{content:"\2212  ";color:var(--muted)}details.sec:
         ((F.temps[fid]||[]).length?'<div class="two" style="margin-top:12px">'+F.temps[fid].map(function(u){return '<label class="f">'+esc(u)+' temp, °F<input type="number" step="any" inputmode="decimal" data-temp="'+esc(u)+'" value="'+esc(d.temps[u]==null?'':d.temps[u])+'"></label>'}).join('')+'</div>':'')+'</div>'+
       locs.map(function(l){var li=items.filter(function(i){return (i.loc||'Other')===l});
         return '<details class="card sec" data-sec="'+esc(fid+'|'+l)+'"'+(shut[fid+'|'+l]?'':' open')+'><summary><h3>'+esc(l)+'</h3><span class="pill">'+li.length+' items</span></summary>'+li.map(function(i){var v=d.v[i.k]||{};
-          return '<div class="row"><b>'+esc(i.item)+'</b>'+(i.one?box('data-full',i.k,v.full,cap(i.unit),i.item)+'<span class="u"></span>':box('data-full',i.k,v.full,i.fl||'Full',i.item)+box('data-loose',i.k,v.loose,i.ll||'Loose',i.item)+'<span class="u">'+(i.fl?'':esc(i.unit||''))+'</span>')+'</div>'}).join('')+'</details>'}).join('')+
+          return '<div class="row"><b>'+esc(i.item)+'</b>'+(i.one?box('data-full',i.k,v.full,cap(i.unit),i.item)+'<span class="u"></span>':box('data-full',i.k,v.full,i.fl||'Full case',i.item)+box('data-loose',i.k,v.loose,i.ll||'Loose',i.item)+'<span class="u">'+(i.fl?'':esc(i.unit||''))+'</span>')+'</div>'}).join('')+'</details>'}).join('')+
       '<div class="card"><label class="chk"><input type="checkbox" data-und'+(d.undated?' checked':'')+'>Something has no date label</label>'+
         '<label class="f" style="margin-top:12px">Which product has no date?<input type="text" data-text="undatedWhat" value="'+esc(d.undatedWhat)+'"></label>'+
         '<label class="f" style="margin-top:12px">Order now (we are out or about to be)<textarea data-text="orderNow">'+esc(d.orderNow)+'</textarea></label>'+
