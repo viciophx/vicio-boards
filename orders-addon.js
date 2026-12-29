@@ -26,7 +26,12 @@
    earlier orders are a row of small tags.
    Close button (Dec 5 2026, Eric: "when I click test sound in boh board it doesn't go away"): the sound bar at the top and the
    Test message on the Online orders screen each have a Close button. Closed, the bar stays away until Test sound is tapped again
-   or the board reloads. */
+   or the board reloads.
+   Scheduled pickup (Dec 28 2026, Eric: "people can schedule what time they want their order ready"): on viciophx.com/order the
+   guest picks ASAP or a time later today, every 15 minutes. The time comes as o.pickupAt once the Apps Script stores it, and
+   until then from the first line of the order note, "SCHEDULED PICKUP: 7:15 PM". Kitchen cards show it in an amber tag and the
+   Accept button accepts for that time (Other time still gives the minutes). About 30 minutes before pickup an accepted scheduled
+   order rings the kitchen again until someone taps Started. */
 (function () {
   if (window.__vicioOrders) return;
   window.__vicioOrders = true;
@@ -44,6 +49,21 @@
   function hm(ms) { var d = new Date(ms - 7 * 3600e3), H = d.getUTCHours(), M = d.getUTCMinutes(); return ((H + 11) % 12 + 1) + ':' + (M < 10 ? '0' : '') + M + ' ' + (H < 12 ? 'AM' : 'PM'); }   /* Phoenix, no DST */
   function ago(ms) { var s = Math.max(0, Math.floor((Date.now() - ms) / 1000)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
   function mins(ms) { return (Date.now() - ms) / 60e3; }
+  /* The guest's scheduled pickup time in ms, or 0 for ASAP. */
+  function sched(o) {
+    if (!o) return 0;
+    if (o.pickupAt && +o.pickupAt > 0) return +o.pickupAt;
+    var m = /SCHEDULED PICKUP:?\s*(\d{1,2}):(\d{2})\s*([AP])\.?M/i.exec(String(o.note || ''));
+    if (!m || !o.created) return 0;
+    var H = (+m[1] % 12) + (/p/i.test(m[3]) ? 12 : 0), M = +m[2];
+    var d = new Date(o.created - 7 * 3600e3);   /* Phoenix wall clock when it was ordered, no DST */
+    var at = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), H, M) + 7 * 3600e3;
+    if (at < o.created - 5 * 60e3) at += 24 * 3600e3;   /* ordered before midnight for a time after it */
+    return at;
+  }
+  function schedTag(o) { var at = sched(o); return at ? '<div class="vo-sch">' + t('Scheduled · ready at ', 'Programado · listo a las ') + h(hm(at)) + '</div>' : ''; }
+  /* An accepted scheduled order within 30 minutes of pickup that nobody has started yet. */
+  function startSoon(o) { var at = sched(o); return !!(at && o.st === 'accepted' && !o.startedAt && (o.readyAt || at) - Date.now() <= 30 * 60e3); }
 
   /* ---------- data ---------- */
   function list() {
@@ -199,7 +219,7 @@
 
   /* What needs someone on this screen: BOH, any order not accepted yet. FOH, an escalated order, or an accepted one nobody reached yet. */
   function needs(o) {
-    if (KITCHEN) return o.st === 'new';
+    if (KITCHEN) return o.st === 'new' || startSoon(o);
     if (o.st === 'new') return mins(o.created) >= SET.escalate;
     if (o.st === 'accepted' || o.st === 'ready') return !o.reach;
     if (o.st === 'declined') return !o.reach;
@@ -256,6 +276,8 @@
     '#vo.vo-k .vo-cards{gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr))}#vo.vo-k .vo-c{padding:10px;gap:6px;border-radius:12px}#vo.vo-k .vo-h b{font-size:18px;line-height:1.1}#vo.vo-k .vo-tm{font-size:19px}' +
     '#vo.vo-k ul.vo-it{gap:4px}#vo.vo-k ul.vo-it>li{font-size:15px;line-height:1.25}#vo.vo-k ul.vo-it>li b{font-size:16.5px}#vo.vo-k ul.vo-it ul{margin:0 0 0 14px;display:flex;flex-wrap:wrap;gap:0 10px;list-style:none;font-size:14.5px}#vo.vo-k ul.vo-it ul li.n{flex-basis:100%;font-weight:700}#vo.vo-k .vo-note{font-size:14.5px;font-weight:700;padding:2px 8px}' +
     '#vo.vo-k .vo-c .vo-row{gap:6px}#vo.vo-k .vo-c .vo-b{min-height:44px;padding:6px 12px;font-size:15px}#vo.vo-k .vo-c .vo-b.big{min-height:48px;font-size:17px;flex:1 1 0}#vo.vo-k .vo-c .vo-mute{font-size:13px}#vo.vo-k .vo-c h3{margin:0}#vo.vo-k .vo-c [data-vo="ready"]{flex:1 1 22%;padding:6px 2px;font-size:14px;white-space:nowrap}' +
+    '#vo .vo-sch{margin-top:5px;display:inline-block;background:var(--warn,#F0A43A);color:#111;font:700 13px var(--f-mono,ui-monospace,monospace);letter-spacing:.06em;text-transform:uppercase;border-radius:6px;padding:3px 8px}' +
+    '#vo .vo-sch-now{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0;color:var(--warn,#F0A43A);font-size:16px}' +
     '#vo .vo-flash{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:var(--cherry,#C4161C);color:#fff;padding:10px 18px;border-radius:999px;font-weight:700;z-index:3}';
   function mount() {
     if (document.getElementById('vo-fab')) return;
@@ -298,7 +320,7 @@
 
   function kitchenCard(o) {
     var late = mins(o.created) >= SET.escalate, p = pend[o.id];
-    var head = '<div class="vo-h"><div><b>#' + h(o.code) + ' · ' + h(o.name) + '</b><div class="vo-st">' + t('Pickup', 'Para llevar') + ' · $' + h(o.total) + '</div></div>';
+    var head = '<div class="vo-h"><div><b>#' + h(o.code) + ' · ' + h(o.name) + '</b><div class="vo-st">' + t('Pickup', 'Para llevar') + ' · $' + h(o.total) + '</div>' + schedTag(o) + '</div>';
     if (o.st === 'new') {
       var acts;
       if (p === 'acc') {
@@ -312,7 +334,11 @@
           '<div class="vo-row"><input class="vo-in" id="vo-why-' + o.id + '" placeholder="' + t('Other problem', 'Otro problema') + '"><button type="button" class="vo-b no" data-vo="decline" data-id="' + o.id + '">' + t('Decline', 'Rechazar') + '</button>' +
           '<button type="button" class="vo-b" data-vo="cancelpick" data-id="' + o.id + '">' + t('Back', 'Atrás') + '</button></div>';
       } else {
-        acts = '<div class="vo-row"><button type="button" class="vo-b go big" data-vo="acc" data-id="' + o.id + '">' + t('Accept', 'Aceptar') + '</button>' +
+        var sa = sched(o);
+        acts = sa ? '<div class="vo-row"><button type="button" class="vo-b go big" data-vo="readyat" data-id="' + o.id + '" data-at="' + sa + '">' + t('Accept for ', 'Aceptar para ') + h(hm(sa)) + '</button>' +
+          '<button type="button" class="vo-b" data-vo="acc" data-id="' + o.id + '">' + t('Other time', 'Otra hora') + '</button>' +
+          '<button type="button" class="vo-b no" data-vo="dec" data-id="' + o.id + '">' + t('Decline', 'Rechazar') + '</button></div>' :
+          '<div class="vo-row"><button type="button" class="vo-b go big" data-vo="acc" data-id="' + o.id + '">' + t('Accept', 'Aceptar') + '</button>' +
           '<button type="button" class="vo-b no big" data-vo="dec" data-id="' + o.id + '">' + t('Decline', 'Rechazar') + '</button></div>';
       }
       return '<div class="vo-c ' + (late ? 'esc blink' : 'new') + '">' + head + '<div class="vo-tm' + (late ? ' late' : '') + '" data-ago="' + o.created + '">' + ago(o.created) + '</div></div>' +
@@ -320,7 +346,9 @@
     }
     if (o.st === 'accepted') {
       var left = Math.round((o.readyAt - Date.now()) / 60e3);
-      return '<div class="vo-c ok">' + head + '<div style="text-align:right"><div class="vo-tm' + (left < 0 ? ' late' : '') + '">' + h(o.readyHM) + '</div><div class="vo-st">' + (left >= 0 ? left + ' min' : t('late ', 'tarde ') + (-left) + ' min') + '</div></div></div>' +
+      return '<div class="vo-c ' + (startSoon(o) ? 'esc' : 'ok') + '">' + head + '<div style="text-align:right"><div class="vo-tm' + (left < 0 ? ' late' : '') + '">' + h(o.readyHM) + '</div><div class="vo-st">' + (left >= 0 ? left + ' min' : t('late ', 'tarde ') + (-left) + ' min') + '</div></div></div>' +
+        (sched(o) && !o.startedAt ? (startSoon(o) ? '<p class="vo-sch-now"><b>' + t('Start this order now.', 'Empieza esta orden ya.') + '</b> <button type="button" class="vo-b go" data-vo="started" data-id="' + o.id + '">' + t('Started', 'Empezada') + '</button></p>' :
+          '<p class="vo-mute">' + t('Scheduled. The kitchen gets a reminder 30 minutes before pickup.', 'Programada. Cocina recibe un aviso 30 minutos antes.') + '</p>') : '') +
         items(o) + '<div class="vo-row"><button type="button" class="vo-b go big" data-vo="isready" data-id="' + o.id + '">' + t('Ready', 'Listo') + '</button></div></div>';
     }
     return '<div class="vo-c">' + head + '<div class="vo-st">' + h(stName(o)) + '</div></div></div>';
@@ -330,7 +358,7 @@
       declined: t('Declined', 'Rechazado'), done: t('Paid and picked up', 'Pagado y recogido'), canceled: t('Canceled', 'Cancelado') }[o.st] || o.st;
   }
   function fohCard(o) {
-    var head = '<div class="vo-h"><div><b>#' + h(o.code) + ' · ' + h(o.name) + '</b><div class="vo-st">' + h(stName(o)) + (o.readyHM && o.st !== 'declined' ? ' · ' + t('ready ', 'listo ') + h(o.readyHM) : '') + ' · $' + h(o.total) + '</div></div>';
+    var head = '<div class="vo-h"><div><b>#' + h(o.code) + ' · ' + h(o.name) + '</b><div class="vo-st">' + h(stName(o)) + (o.readyHM && o.st !== 'declined' ? ' · ' + t('ready ', 'listo ') + h(o.readyHM) : '') + ' · $' + h(o.total) + '</div>' + schedTag(o) + '</div>';
     if (o.st === 'new' && mins(o.created) < SET.escalate) {
       return '<div class="vo-c wait">' + head + '<div class="vo-tm">' + ago(o.created) + '</div></div><p class="vo-mute">' + t('Waiting for the kitchen to accept. It turns yellow when they do.', 'Esperando que cocina acepte. Se pone amarillo cuando acepten.') + '</p>' + items(o) + '</div>';
     }
@@ -425,6 +453,8 @@
     if (a === 'close') return setOpen(false);
     if (a === 'acc' || a === 'dec') { pend[id] = a; return draw(); }
     if (a === 'cancelpick') { delete pend[id]; return draw(); }
+    if (a === 'readyat') { var at2 = +b.dataset.at; delete pend[id]; return save(id, { st: 'accepted', acceptedAt: Date.now(), readyAt: at2, readyHM: hm(at2), acceptedBy: by, scheduled: true }); }
+    if (a === 'started') return save(id, { startedAt: Date.now(), startedBy: by });
     if (a === 'ready') { var m = +b.dataset.m, at = Date.now() + m * 60e3; delete pend[id]; return save(id, { st: 'accepted', acceptedAt: Date.now(), readyAt: at, readyHM: hm(at), acceptedBy: by }); }
     if (a === 'decline') { var inp = document.getElementById('vo-why-' + id), why = b.dataset.r || (inp && inp.value.trim()); if (!why) { if (inp) inp.focus(); return; } delete pend[id]; return save(id, { st: 'declined', problem: why, declinedAt: Date.now(), declinedBy: by }); }
     if (a === 'isready') return save(id, { st: 'ready', readyDone: Date.now() });
