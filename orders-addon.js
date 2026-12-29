@@ -61,6 +61,17 @@
     if (at < o.created - 5 * 60e3) at += 24 * 3600e3;   /* ordered before midnight for a time after it */
     return at;
   }
+  /* Order ahead (Dec 28 2026): guests can send a scheduled order from 10 AM, before the doors open. The 5 minute "not accepted"
+     clock for those starts at opening time, not when the guest sent it. Opening: Thu, Sun, Mon 5 PM; Fri, Sat noon (Phoenix). */
+  var OPEN_MIN = { 0: 1020, 1: 1020, 4: 1020, 5: 720, 6: 720 }, OPEN_DAY = { '2027-01-01': 1020 };
+  function since(o) {
+    if (!o || !o.created || !sched(o)) return o ? o.created : 0;
+    var d = new Date(o.created - 7 * 3600e3), key = d.toISOString().slice(0, 10);
+    var m = OPEN_DAY[key] != null ? OPEN_DAY[key] : OPEN_MIN[d.getUTCDay()];
+    if (m == null) return o.created;
+    var openAt = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 0, m) + 7 * 3600e3;
+    return Math.max(o.created, openAt);
+  }
   function schedTag(o) { var at = sched(o); return at ? '<div class="vo-sch">' + t('Scheduled · ready at ', 'Programado · listo a las ') + h(hm(at)) + '</div>' : ''; }
   /* An accepted scheduled order within 30 minutes of pickup that nobody has started yet. */
   function startSoon(o) { var at = sched(o); return !!(at && o.st === 'accepted' && !o.startedAt && (o.readyAt || at) - Date.now() <= 30 * 60e3); }
@@ -220,7 +231,7 @@
   /* What needs someone on this screen: BOH, any order not accepted yet. FOH, an escalated order, or an accepted one nobody reached yet. */
   function needs(o) {
     if (KITCHEN) return o.st === 'new' || startSoon(o);
-    if (o.st === 'new') return mins(o.created) >= SET.escalate;
+    if (o.st === 'new') return mins(since(o)) >= SET.escalate;
     if (o.st === 'accepted' || o.st === 'ready') return !o.reach;
     if (o.st === 'declined') return !o.reach;
     return false;
@@ -291,7 +302,7 @@
     var b = document.getElementById('vo-fab'); if (!b) return;
     var act = list().filter(function (o) { return KITCHEN ? o.st === 'new' || o.st === 'accepted' : !/done|canceled/.test(o.st) && !(o.st === 'declined' && o.reach); });
     var hot = list().some(needs);
-    var late = list().some(function (o) { return o.st === 'new' && mins(o.created) >= SET.escalate; });
+    var late = list().some(function (o) { return o.st === 'new' && mins(since(o)) >= SET.escalate; });
     b.className = (hot ? 'hot' : '') + (late ? ' blink' : ''); b.hidden = open;
     b.innerHTML = t('Online orders', 'Pedidos en línea') + (act.length ? ' <b>' + act.length + '</b>' : '');
   }
@@ -319,7 +330,7 @@
   function smsHref(o) { return 'sms:+1' + o.digits + '?&body=' + encodeURIComponent(smsBody(o)); }
 
   function kitchenCard(o) {
-    var late = mins(o.created) >= SET.escalate, p = pend[o.id];
+    var late = mins(since(o)) >= SET.escalate, p = pend[o.id];
     var head = '<div class="vo-h"><div><b>#' + h(o.code) + ' · ' + h(o.name) + '</b><div class="vo-st">' + t('Pickup', 'Para llevar') + ' · $' + h(o.total) + '</div>' + schedTag(o) + '</div>';
     if (o.st === 'new') {
       var acts;
@@ -341,7 +352,7 @@
           '<div class="vo-row"><button type="button" class="vo-b go big" data-vo="acc" data-id="' + o.id + '">' + t('Accept', 'Aceptar') + '</button>' +
           '<button type="button" class="vo-b no big" data-vo="dec" data-id="' + o.id + '">' + t('Decline', 'Rechazar') + '</button></div>';
       }
-      return '<div class="vo-c ' + (late ? 'esc blink' : 'new') + '">' + head + '<div class="vo-tm' + (late ? ' late' : '') + '" data-ago="' + o.created + '">' + ago(o.created) + '</div></div>' +
+      return '<div class="vo-c ' + (late ? 'esc blink' : 'new') + '">' + head + '<div class="vo-tm' + (late ? ' late' : '') + '" data-ago="' + since(o) + '">' + ago(since(o)) + '</div></div>' +
         (late ? '<p class="vo-mute">' + t('Waiting too long. FOH has been told.', 'Lleva mucho esperando. FOH ya fue avisado.') + '</p>' : '') + items(o) + acts + '</div>';
     }
     if (o.st === 'accepted') {
@@ -359,11 +370,11 @@
   }
   function fohCard(o) {
     var head = '<div class="vo-h"><div><b>#' + h(o.code) + ' · ' + h(o.name) + '</b><div class="vo-st">' + h(stName(o)) + (o.readyHM && o.st !== 'declined' ? ' · ' + t('ready ', 'listo ') + h(o.readyHM) : '') + ' · $' + h(o.total) + '</div>' + schedTag(o) + '</div>';
-    if (o.st === 'new' && mins(o.created) < SET.escalate) {
-      return '<div class="vo-c wait">' + head + '<div class="vo-tm">' + ago(o.created) + '</div></div><p class="vo-mute">' + t('Waiting for the kitchen to accept. It turns yellow when they do.', 'Esperando que cocina acepte. Se pone amarillo cuando acepten.') + '</p>' + items(o) + '</div>';
+    if (o.st === 'new' && mins(since(o)) < SET.escalate) {
+      return '<div class="vo-c wait">' + head + '<div class="vo-tm">' + ago(since(o)) + '</div></div><p class="vo-mute">' + t('Waiting for the kitchen to accept. It turns yellow when they do.', 'Esperando que cocina acepte. Se pone amarillo cuando acepten.') + '</p>' + items(o) + '</div>';
     }
     if (o.st === 'new') {
-      return '<div class="vo-c esc blink">' + head + '<div class="vo-tm late">' + ago(o.created) + '</div></div><p><b>' + t('The kitchen has not accepted this yet. Go tell them.', 'La cocina no lo ha aceptado. Avísales.') + '</b></p>' + items(o) + '</div>';
+      return '<div class="vo-c esc blink">' + head + '<div class="vo-tm late">' + ago(since(o)) + '</div></div><p><b>' + t('The kitchen has not accepted this yet. Go tell them.', 'La cocina no lo ha aceptado. Avísales.') + '</b></p>' + items(o) + '</div>';
     }
     var call = o.contact === 'call', reached = o.reach, waitedMin = reached ? mins(reached.at) : 0;
     var yel = o.st !== 'declined' && ((o.st === 'accepted' && !reached) || (reached && !o.confirmed && waitedMin >= SET.yellow));
@@ -422,9 +433,9 @@
       body = sec('New', 'Nuevos', nw, t('none waiting', 'ninguno esperando')) + sec('Cooking', 'En preparación', acc, t('nothing cooking', 'nada en preparación')) +
         (rest.length ? '<h3>' + t('Earlier tonight', 'Más temprano') + '</h3><div class="vo-past">' + rest.map(function (o) { return '<span>#' + h(o.code) + ' ' + h(o.name) + ' · ' + h(stName(o)) + '</span>'; }).join('') + '</div>' : '');
     } else {
-      var esc = L.filter(function (o) { return o.st === 'new' && mins(o.created) >= SET.escalate; });
+      var esc = L.filter(function (o) { return o.st === 'new' && mins(since(o)) >= SET.escalate; });
       var live = L.filter(function (o) { return o.st === 'accepted' || o.st === 'ready' || (o.st === 'declined' && !o.reach); });
-      var waitK = L.filter(function (o) { return o.st === 'new' && mins(o.created) < SET.escalate; });
+      var waitK = L.filter(function (o) { return o.st === 'new' && mins(since(o)) < SET.escalate; });
       var past = L.filter(function (o) { return /done|canceled/.test(o.st) || (o.st === 'declined' && o.reach); }).reverse().slice(0, 10);
       body = (esc.length ? '<h3>' + t('Kitchen has not accepted', 'Cocina no ha aceptado') + '</h3><div class="vo-cards">' + esc.map(fohCard).join('') + '</div>' : '') +
         (waitK.length ? '<h3>' + t('Just in, waiting for the kitchen', 'Recién llegados, esperando a cocina') + ' (' + waitK.length + ')</h3><div class="vo-cards">' + waitK.map(fohCard).join('') + '</div>' : '') +
@@ -439,7 +450,7 @@
   var lastSig = '';
   function tick() {
     document.querySelectorAll('#vo [data-ago]').forEach(function (e) { e.textContent = ago(+e.dataset.ago); });
-    var sig = list().map(function (o) { return o.id + o.st + (mins(o.created) >= SET.escalate) + Math.floor(o.reach ? mins(o.reach.at) : 0) + (o.readyAt ? Math.round((o.readyAt - Date.now()) / 60e3) : ''); }).join('|');
+    var sig = list().map(function (o) { return o.id + o.st + (mins(since(o)) >= SET.escalate) + Math.floor(o.reach ? mins(o.reach.at) : 0) + (o.readyAt ? Math.round((o.readyAt - Date.now()) / 60e3) : ''); }).join('|');
     if (sig !== lastSig) { lastSig = sig; draw(); }
   }
 
